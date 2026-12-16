@@ -1,56 +1,353 @@
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
-namespace SkyJianpuConverter.Pages; // 如你的项目名是中文，请改成对应命名空间
+namespace Sky简谱转换.Pages;
 
 public class IndexModel : PageModel
 {
+    private const long MaxBackgroundBytes = 5 * 1024 * 1024;
+
+    private const string ScoreContentKey = "Sky.ScoreContent";
+    private const string ScoreNameKey = "Sky.ScoreFileName";
+    private const string BackgroundImageKey = "Sky.BackgroundImage";
+
     [BindProperty]
     public string? RawJsonInput { get; set; }
 
     [BindProperty]
     public IFormFile? ScoreFile { get; set; }
 
+    /// <summary>只支持 2/4、3/4、4/4、8/8、8/4，默认 4/4。</summary>
     [BindProperty]
-    public double BeatScale { get; set; } = 1.0;
+    public string TimeSignature { get; set; } = "4/4";
 
+    /// <summary>每小节显示多少格（默认 = 拍数 × 2：4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16）。</summary>
     [BindProperty]
-    public int BeatsPerMeasure { get; set; } = 4;
+    public int SlotsPerMeasure { get; set; } = 8;
+
+    /// <summary>每行显示多少个小节，默认 4。</summary>
+    [BindProperty]
+    public int MeasuresPerLine { get; set; } = 4;
+
+    /// <summary>谱面宽度（px），默认 700；导出 JPEG 也使用这个宽度。</summary>
+    [BindProperty]
+    public int SheetWidth { get; set; } = 700;
+
+    /// <summary>谱子名字覆盖值；留空则沿用乐谱自带的名字。</summary>
+    [BindProperty]
+    public string? ScoreTitleOverride { get; set; }
+
+    /// <summary>谱子速度（BPM）覆盖值；留空则沿用乐谱自带的 BPM。</summary>
+    [BindProperty]
+    public double? BpmOverride { get; set; }
 
     [BindProperty]
     public string KeySignatureText { get; set; } = "1 = C";
 
+    [BindProperty]
+    public IFormFile? BackgroundImage { get; set; }
+
+    [BindProperty]
+    public bool NightMode { get; set; }
+
+    [BindProperty]
+    public string MelodyColor { get; set; } = "#111111";
+
+    [BindProperty]
+    public string ChordColor { get; set; } = "#d97706";
+
+    /// <summary>背景图透明度：0 完全看不见，100 完全显示。默认 30。</summary>
+    [BindProperty]
+    public int BackgroundOpacity { get; set; } = 30;
+
+    /// <summary>背景图模糊半径（px），0 = 不模糊。</summary>
+    [BindProperty]
+    public int BackgroundBlur { get; set; } = 0;
+
+    /// <summary>背景图适配方式：contain / repeat / width（横向填充）。</summary>
+    [BindProperty]
+    public string BackgroundFit { get; set; } = "contain";
+
     public ParsedScoreSheet? Sheet { get; set; }
+    public List<List<ScoreMeasure>> MeasureRows { get; set; } = new();
     public string? ErrorMessage { get; set; }
 
-    public void OnGet() { }
+    /// <summary>谱面内联背景/文字颜色样式。</summary>
+    public string SheetBackgroundStyle { get; private set; } = "";
+
+    /// <summary>Session 中保留的上次上传乐谱文件名（改设置后再生成无需重传）。</summary>
+    public string? RetainedScoreName { get; private set; }
+
+    /// <summary>Session 中是否保留了背景图。</summary>
+    public bool HasRetainedBackground { get; private set; }
+
+    public void OnGet()
+    {
+        LoadRetainedState();
+    }
 
     public async Task<IActionResult> OnPostAsync()
     {
-        string? content = RawJsonInput;
+        if (!TryParseTimeSignature(TimeSignature, out int timeNumerator, out int timeDenominator))
+        {
+            timeNumerator = 4;
+            timeDenominator = 4;
+        }
+        TimeSignature = $"{timeNumerator}/{timeDenominator}";
+
+        // 每小节格数固定 = 拍数 × 2（4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16），含空白休止格。
+        int maxSlots = Math.Max(1, timeNumerator * 2);
+        SlotsPerMeasure = maxSlots;
+
+        if (MeasuresPerLine < 1 || MeasuresPerLine > 8) MeasuresPerLine = 4;
+        if (SheetWidth < 320 || SheetWidth > 3000) SheetWidth = 700;
+        if (BpmOverride.HasValue &&
+            (!double.IsFinite(BpmOverride.Value) || BpmOverride.Value <= 0 || BpmOverride.Value > 10000))
+            BpmOverride = null;
+
+        BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
+        BackgroundBlur = Math.Clamp(BackgroundBlur, 0, 20);
+        BackgroundFit = BackgroundFit is "contain" or "repeat" or "width" ? BackgroundFit : "contain";
+
+        // 把规范化后的值同步给 ModelState，避免回显时仍显示用户提交的越界值。
+        ModelState.SetModelValue(nameof(TimeSignature), TimeSignature, TimeSignature);
+        ModelState.SetModelValue(nameof(SlotsPerMeasure), SlotsPerMeasure, SlotsPerMeasure.ToString());
+
+        // 1) 背景图（可选）：新上传的存进 Session，下次不选文件也继续沿用。
+        if (BackgroundImage is { Length: > 0 })
+        {
+            if (BackgroundImage.Length > MaxBackgroundBytes)
+            {
+                ErrorMessage = "背景图片过大（最大 5MB），已忽略。";
+            }
+            else if (!IsImageFile(BackgroundImage))
+            {
+                ErrorMessage = "背景图必须是图片文件（png / jpg 等）。";
+            }
+            else
+            {
+                using var ms = new MemoryStream();
+                await BackgroundImage.CopyToAsync(ms);
+                string contentType = BackgroundImage.ContentType ?? "image/png";
+                if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    contentType = "image/png";
+
+                string dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+                HttpContext.Session.SetString(BackgroundImageKey, dataUrl);
+            }
+        }
+
+        // 2) 乐谱内容：新上传 > 粘贴文本 > 上次保存在 Session 的内容
+        string? content = null;
+        string? scoreName = null;
+
         if (ScoreFile is { Length: > 0 })
         {
-            using var reader = new StreamReader(ScoreFile.OpenReadStream(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            content = await reader.ReadToEndAsync();
+            if (IsImageFile(ScoreFile))
+            {
+                ErrorMessage = $"不支持图片文件「{ScoreFile.FileName}」：请上传 Sky Studio 导出的 .txt 或 .json 乐谱文件（图片不能转换成谱子）。";
+            }
+            else if (!IsSupportedScoreFile(ScoreFile))
+            {
+                ErrorMessage = $"不支持的文件类型「{ScoreFile.FileName}」：请上传 Sky Studio 导出的 .txt 或 .json 乐谱文件。";
+            }
+            else
+            {
+                content = await ReadTextAsync(ScoreFile.OpenReadStream());
+                scoreName = Path.GetFileName(ScoreFile.FileName);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(RawJsonInput))
+        {
+            content = RawJsonInput;
+            scoreName = "粘贴的 JSON";
+        }
+        else
+        {
+            content = HttpContext.Session.GetString(ScoreContentKey);
+            scoreName = HttpContext.Session.GetString(ScoreNameKey);
         }
 
         if (string.IsNullOrWhiteSpace(content))
         {
-            ErrorMessage = "请上传乐谱文件或粘贴 JSON 内容。";
+            if (ErrorMessage is null)
+                ErrorMessage = "请上传乐谱文件或粘贴 JSON 内容。";
+            LoadRetainedState();
+            SheetBackgroundStyle = BuildSheetStyle();
             return Page();
         }
+
+        // 保留本次乐谱，方便改拍号/颜色后再生成而无需重新上传。
+        HttpContext.Session.SetString(ScoreContentKey, content);
+        HttpContext.Session.SetString(ScoreNameKey, scoreName ?? "未命名乐谱");
 
         try
         {
             var converter = new SkyScoreConverter();
-            Sheet = converter.ParseToSheet(content, BeatScale, BeatsPerMeasure);
+            // ABC1/5 文本格式的头部没有歌名，用上传的文件名当标题（粘贴文本时不套用“粘贴的 JSON”）。
+            string? fallbackTitle = string.IsNullOrWhiteSpace(scoreName) || scoreName == "粘贴的 JSON"
+                ? null
+                : Path.GetFileNameWithoutExtension(scoreName);
+            Sheet = converter.ParseToSheet(content, 1.0, timeNumerator, SlotsPerMeasure, timeDenominator, fallbackTitle, BpmOverride);
+            if (!string.IsNullOrWhiteSpace(ScoreTitleOverride))
+                Sheet.Title = ScoreTitleOverride.Trim();
+            // 最后一行不足 MeasuresPerLine 时用空小节补齐，让最后一行也是四个小节位置。
+            var rows = Sheet.Measures.Chunk(MeasuresPerLine).Select(c => c.ToList()).ToList();
+            if (rows.Count > 0 && rows[^1].Count < MeasuresPerLine)
+            {
+                while (rows[^1].Count < MeasuresPerLine)
+                    rows[^1].Add(new ScoreMeasure());
+            }
+            MeasureRows = rows;
+        }
+        catch (JsonException)
+        {
+            ErrorMessage = "解析失败：内容不是有效的 Sky Studio 乐谱（支持 JSON、加密 JSON 和 ABC1/5 文本）。请确认上传的是 Sky Studio 导出的 .txt / .json 文件。";
         }
         catch (Exception ex)
         {
             ErrorMessage = $"解析失败：{ex.Message}";
         }
 
+        LoadRetainedState();
+        SheetBackgroundStyle = BuildSheetStyle();
         return Page();
+    }
+
+    // “清除乐谱”按钮：同时清掉 Session 里保留的乐谱。
+    public IActionResult OnPostClearScore()
+    {
+        HttpContext.Session.Remove(ScoreContentKey);
+        HttpContext.Session.Remove(ScoreNameKey);
+        return RedirectToPage();
+    }
+
+    // “清除背景图”按钮：清掉 Session 里保留的背景图。
+    public IActionResult OnPostClearBackground()
+    {
+        HttpContext.Session.Remove(BackgroundImageKey);
+        return RedirectToPage();
+    }
+
+    private void LoadRetainedState()
+    {
+        RetainedScoreName = HttpContext.Session.GetString(ScoreNameKey);
+        HasRetainedBackground = !string.IsNullOrEmpty(HttpContext.Session.GetString(BackgroundImageKey));
+    }
+
+    private string BuildSheetStyle()
+    {
+        var sb = new StringBuilder();
+
+        string? dataUrl = HttpContext.Session.GetString(BackgroundImageKey);
+        if (!string.IsNullOrEmpty(dataUrl))
+        {
+            // 背景图放到 .sheet-paper::before 这一层，才能单独控制透明度/模糊而不影响文字。
+            sb.Append("--bg-image:url('").Append(dataUrl).Append("');");
+            sb.Append("--bg-opacity:").Append((BackgroundOpacity / 100.0).ToString("0.###", CultureInfo.InvariantCulture)).Append(';');
+            sb.Append("--bg-blur:").Append(BackgroundBlur).Append("px;");
+            switch (BackgroundFit)
+            {
+                case "repeat":
+                    // 先按 contain 把整张图完整显示，再以同样大小反复平铺填满谱面。
+                    sb.Append("--bg-size:contain;");
+                    sb.Append("--bg-repeat:repeat;");
+                    sb.Append("--bg-position:center;");
+                    break;
+                case "width":
+                    // 横向填充：宽度撑满谱面，高度按比例，从顶部开始显示。
+                    sb.Append("--bg-size:100% auto;");
+                    sb.Append("--bg-repeat:no-repeat;");
+                    sb.Append("--bg-position:center top;");
+                    break;
+                default:
+                    sb.Append("--bg-size:").Append(BackgroundFit).Append(';');
+                    sb.Append("--bg-repeat:no-repeat;");
+                    sb.Append("--bg-position:center;");
+                    break;
+            }
+        }
+
+        // 主旋律 / 和弦颜色：只在用户自定义了颜色时才写内联变量，否则用夜间模式的默认配色。
+        string melody = NormalizeColor(MelodyColor, "#111111");
+        if (!melody.Equals("#111111", StringComparison.OrdinalIgnoreCase))
+            sb.Append("--melody-color:").Append(melody).Append(';');
+
+        string chord = NormalizeColor(ChordColor, "#d97706");
+        if (!chord.Equals("#d97706", StringComparison.OrdinalIgnoreCase))
+            sb.Append("--acc-color:").Append(chord).Append(';');
+
+        return sb.ToString();
+    }
+
+    private static string NormalizeColor(string? color, string fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(color) &&
+            Regex.IsMatch(color.Trim(), "^#[0-9a-fA-F]{3,8}$"))
+            return color.Trim();
+
+        return fallback;
+    }
+
+    /// <summary>解析 "分子/分母" 拍号（如 4/4、6/8、8/8）。分母需能整除 16。</summary>
+    private static bool TryParseTimeSignature(string? value, out int numerator, out int denominator)
+    {
+        numerator = 4;
+        denominator = 4;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+
+        string[] parts = value.Trim().Split('/');
+        if (parts.Length != 2) return false;
+
+        if (!int.TryParse(parts[0].Trim(), out int n) || !int.TryParse(parts[1].Trim(), out int d))
+            return false;
+
+        // 只保留常见的 2/4、3/4、4/4、8/8、8/4。
+        if ((n, d) is not ((2, 4) or (3, 4) or (4, 4) or (8, 8) or (8, 4))) return false;
+
+        numerator = n;
+        denominator = d;
+        return true;
+    }
+
+    private static bool IsImageFile(IFormFile file)
+    {
+        if ((file.ContentType ?? "").StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        string ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        return ext is ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".bmp"
+            or ".svg" or ".ico" or ".tif" or ".tiff" or ".heic" or ".avif";
+    }
+
+    private static bool IsSupportedScoreFile(IFormFile file)
+    {
+        string ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext is ".txt" or ".json") return true;
+
+        string contentType = file.ContentType ?? "";
+        return contentType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            || contentType.Contains("json", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 显式识别 UTF-16 LE / UTF-16 BE / UTF-8 BOM，兼容 Sky Studio 导出的 UTF-16 txt。
+    private static async Task<string> ReadTextAsync(Stream stream)
+    {
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        byte[] bytes = ms.ToArray();
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+
+        return Encoding.UTF8.GetString(bytes);
     }
 }

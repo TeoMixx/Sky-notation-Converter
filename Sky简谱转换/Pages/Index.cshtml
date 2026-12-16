@@ -1,18 +1,63 @@
-﻿@page
-@model SkyJianpuConverter.Pages.IndexModel
+@page
+@model Sky简谱转换.Pages.IndexModel
 @{
     ViewData["Title"] = "简谱排版预览";
 }
 
 <style>
+    /* 长图格式：收窄整页宽度，让谱子纵向排布 */
+    .sheet-container {
+        max-width: var(--sheet-container-width, 784px) !important;
+    }
+
     .sheet-paper {
-        background: #fff;
-        color: #111;
-        padding: 28px 32px;
+        --sheet-bg: #fff;
+        --sheet-fg: #111;
+        --melody-color: #111;
+        --bar-color: #333;
+        --acc-color: #d97706;
+        --meta-color: #444;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        background: var(--sheet-bg);
+        color: var(--sheet-fg);
+        width: var(--sheet-width, 700px);
+        max-width: 100%;
+        margin-left: auto;
+        margin-right: auto;
+        padding: 28px 28px;
         border: 1px solid #e5e7eb;
         border-radius: 6px;
         font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
     }
+
+        .sheet-paper.night {
+            --sheet-bg: #1a1d24;
+            --sheet-fg: #f2f5f8;
+            --melody-color: #f2f5f8;
+            --bar-color: #cbd5e1;
+            --acc-color: #fbbf24;
+            --meta-color: #cbd5e1;
+            border-color: #333a45;
+        }
+
+        /* 背景图单独一层：可设透明度、模糊，不影响文字 */
+        .sheet-paper::before {
+            content: "";
+            position: absolute;
+            inset: calc(-1 * var(--bg-blur, 0px));
+            z-index: -1;
+            background-image: var(--bg-image, none);
+            background-size: var(--bg-size, contain);
+            background-repeat: var(--bg-repeat, no-repeat);
+            background-position: var(--bg-position, center);
+            opacity: var(--bg-opacity, 1);
+            filter: blur(var(--bg-blur, 0px));
+            pointer-events: none;
+        }
 
     .sheet-title {
         text-align: center;
@@ -26,48 +71,177 @@
         justify-content: flex-end;
         gap: 24px;
         font-size: 14px;
-        color: #444;
+        color: var(--meta-color);
         margin-bottom: 20px;
     }
 
     .sheet-flow {
         display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        row-gap: 22px;
+        flex-direction: column;
+        row-gap: 30px;
+    }
+
+    .measure-row {
+        display: flex;
+        align-items: stretch;
     }
 
     .measure-box {
-        display: inline-flex;
+        display: flex;
+        flex: 1 1 0;
+        min-width: 0;
         align-items: stretch;
-        border-right: 1.5px solid #333;
-        padding: 0 12px;
-        margin-bottom: 6px;
+        border-right: 1.5px solid var(--bar-color);
+        /* 右侧多留一点空，最后一个音符（尤其 32 分音符）不会贴住小节线 */
+        padding: 0 8px 0 2px;
     }
 
         .measure-box:first-child {
-            border-left: 1.5px solid #333;
+            border-left: 1.5px solid var(--bar-color);
         }
 
-    .note-col {
-        display: inline-flex;
+    /* 每格代表一个音符位置；没有音的格子留空 = 休止/间隔 */
+    .beat-cell {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
         flex-direction: column;
         align-items: center;
-        min-width: 28px;
-        padding: 0 5px;
+        min-height: 1.5em;
     }
 
+    /* 同一格里有多个先后发生的音时并排显示（不合并成和弦） */
+    .slot-notes {
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .note-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    /* 32 分音符只缩小主旋律数字；和弦（伴奏）保持和旁边一样的 18px，
+       并用同样的 27px 行高，保证和弦行的高度对齐。 */
+    .note-col.is-32 .melody-note {
+        font-size: 17px;
+        line-height: 27px;
+    }
+
+    /* 编辑区域固定 760px 宽，不跟着谱面宽度变化 */
+    .edit-panel {
+        width: 100%;
+        max-width: 760px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    /* 同一格有 2 个 32 分音符时，从本格中心开始向右紧挨排，
+       这样下一格接着的 32 分音符间距一样（半格一个），并且和上一行的小节列对齐。 */
+    .beat-cell.has-cluster .slot-notes {
+        transform: translateX(25%);
+    }
+
+    /* 连续 3 个 32 分音符：中间那个数字（前一格的第 2 个）不动，
+       左右两个数字围绕它对称收紧/拉开；只改位置，不缩放字形。 */
+    .beat-cell.triple-head .slot-notes {
+        justify-content: flex-end;
+        transform: translateX(calc(25% * var(--triple-scale, 0.9)));
+    }
+
+    .beat-cell.triple-head .note-col {
+        flex: 0 0 calc(50% * var(--triple-scale, 0.9));
+    }
+
+    .beat-cell.triple-tail .slot-notes {
+        transform: translateX(var(--triple-tail-shift, -5%));
+    }
+
+    /* 主旋律和和弦数字用相同字号/行高，只是颜色不同；普通音符保持 18px */
     .melody-note {
         font-size: 18px;
         font-weight: 700;
         line-height: 1.5;
-        color: #111;
+        color: var(--melody-color);
     }
 
     .acc-note {
-        font-size: 14px;
-        line-height: 1.35;
-        color: #d97706;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.5;
+        color: var(--acc-color);
+    }
+
+    .jp-note {
+        position: relative;
+        display: inline-block;
+    }
+
+    /* 八度点：中音 1 个点，高音 2 个点，低音不带点 */
+    .jp-note.dot1::before,
+    .jp-note.dot2::before,
+    .jp-note.dot2::after {
+        content: "•";
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.7em;
+        line-height: 1;
+    }
+
+    .jp-note.dot1::before { top: -0.5em; }
+    .jp-note.dot2::before { top: -0.5em; }
+    .jp-note.dot2::after { top: -0.95em; }
+
+    /* 夜间模式（整页） */
+    html.night-mode, html.night-mode body {
+        background: #0f1115;
+    }
+
+    html.night-mode body {
+        color: #e5e7eb;
+    }
+
+    html.night-mode .navbar {
+        background: #161b23 !important;
+        border-color: #2c3440 !important;
+    }
+
+    html.night-mode .navbar .nav-link,
+    html.night-mode .navbar-brand {
+        color: #e5e7eb !important;
+    }
+
+    html.night-mode footer {
+        color: #8b95a5 !important;
+        border-color: #2c3440 !important;
+    }
+
+    html.night-mode .card {
+        background: #161b23;
+        color: #e5e7eb;
+        border-color: #2c3440;
+    }
+
+    html.night-mode .form-control,
+    html.night-mode .form-select {
+        background: #0f1115;
+        color: #e5e7eb;
+        border-color: #33404e;
+    }
+
+    html.night-mode h3 {
+        color: #e5e7eb;
+    }
+
+    html.night-mode .btn-outline-secondary {
+        color: #cbd5e1;
+        border-color: #4b5563;
     }
 
     @@media print {
@@ -82,31 +256,125 @@
     }
 </style>
 
-<div class="container py-4">
-    <div class="no-print mb-4">
+@if (Model.NightMode)
+{
+    <script>document.documentElement.classList.add('night-mode');</script>
+}
+
+<div class="container py-4 sheet-container" style="--sheet-width:@(Model.SheetWidth)px;--sheet-container-width:@(Math.Max(760, Model.SheetWidth) + 24)px;">
+    <div class="no-print mb-4 edit-panel">
         <h3 class="mb-3">Sky Studio 转垂直对齐简谱</h3>
         <form method="post" enctype="multipart/form-data" class="card p-3 shadow-sm">
             <div class="row g-3 mb-3">
-                <div class="col-md-6">
+                <div class="col-md-8">
                     <label class="form-label fw-bold">上传乐谱文件（.txt / .json）</label>
                     <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
+                    <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
+                        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.getElementById('ScoreFile').value='';">取消已选文件</button>
+                        @if (!string.IsNullOrEmpty(Model.RetainedScoreName))
+                        {
+                            <span class="form-text m-0">已保留乐谱：@Model.RetainedScoreName（改设置后直接再点“生成谱面”即可，无需重传）</span>
+                            <button type="submit" asp-page-handler="ClearScore" class="btn btn-link btn-sm p-0">清除已保留乐谱</button>
+                        }
+                    </div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-4">
                     <label asp-for="KeySignatureText" class="form-label fw-bold">调号标注</label>
                     <input asp-for="KeySignatureText" class="form-control" />
                 </div>
-                <div class="col-md-2">
-                    <label asp-for="BeatsPerMeasure" class="form-label fw-bold">每小节拍数</label>
-                    <input asp-for="BeatsPerMeasure" type="number" min="1" max="12" class="form-control" />
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label asp-for="TimeSignature" class="form-label fw-bold">拍号</label>
+                    <select id="timeSignature" asp-for="TimeSignature" class="form-select">
+                        <option value="2/4">2/4（二四拍）</option>
+                        <option value="3/4">3/4（三四拍）</option>
+                        <option value="4/4">4/4（四四拍）</option>
+                        <option value="8/8">8/8（八八拍）</option>
+                        <option value="8/4">8/4（八四拍）</option>
+                    </select>
                 </div>
-                <div class="col-md-2">
-                    <label asp-for="BeatScale" class="form-label fw-bold">节拍倍率</label>
-                    <input asp-for="BeatScale" type="number" step="0.1" min="0.1" max="10" class="form-control" />
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <input asp-for="NightMode" class="form-check-input" />
+                        <label asp-for="NightMode" class="form-check-label fw-bold">夜间模式</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label asp-for="MeasuresPerLine" class="form-label fw-bold">每行小节数</label>
+                    <input asp-for="MeasuresPerLine" type="number" min="1" max="8" class="form-control" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="SheetWidth" class="form-label fw-bold">谱面宽度 (px)</label>
+                    <input asp-for="SheetWidth" type="number" min="320" max="3000" step="10" class="form-control" />
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="ScoreTitleOverride" class="form-label fw-bold">谱子名字</label>
+                    <input asp-for="ScoreTitleOverride" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Title : "留空 = 用乐谱自带名字")" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="BpmOverride" class="form-label fw-bold">谱子速度 (BPM)</label>
+                    <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.1" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label asp-for="MelodyColor" class="form-label fw-bold">主旋律颜色</label>
+                    <input asp-for="MelodyColor" type="color" class="form-control form-control-color" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ChordColor" class="form-label fw-bold">和弦颜色</label>
+                    <input asp-for="ChordColor" type="color" class="form-control form-control-color" />
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BackgroundImage" class="form-label fw-bold">背景图片（可选，≤5MB）</label>
+                    <input asp-for="BackgroundImage" type="file" accept="image/*" class="form-control" />
+                    <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
+                        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.getElementById('BackgroundImage').value='';">取消已选背景图</button>
+                        @if (Model.HasRetainedBackground)
+                        {
+                            <span class="form-text m-0">已保留背景图。</span>
+                            <button type="submit" asp-page-handler="ClearBackground" class="btn btn-link btn-sm p-0">清除已保留背景图</button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="BackgroundOpacity" class="form-label fw-bold">背景图透明度 (%)</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="backgroundOpacity" asp-for="BackgroundOpacity" type="range" min="0" max="100" step="1" class="form-range" />
+                        <span id="backgroundOpacityValue" class="form-text m-0">@Model.BackgroundOpacity%</span>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="BackgroundBlur" class="form-label fw-bold">背景图模糊 (px)</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="backgroundBlur" asp-for="BackgroundBlur" type="range" min="0" max="20" step="1" class="form-range" />
+                        <span id="backgroundBlurValue" class="form-text m-0">@Model.BackgroundBlur</span>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="BackgroundFit" class="form-label fw-bold">背景图适配</label>
+                    <select asp-for="BackgroundFit" class="form-select">
+                        <option value="contain">完整显示（contain）</option>
+                        <option value="repeat">重复平铺（repeat，按完整显示大小）</option>
+                        <option value="width">横向填充（宽度撑满）</option>
+                    </select>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label class="form-label fw-bold">或直接粘贴 JSON 文本</label>
+                <label class="form-label fw-bold">或直接粘贴 JSON / ABC1/5 文本</label>
                 <textarea asp-for="RawJsonInput" rows="4" class="form-control font-monospace"></textarea>
             </div>
 
@@ -114,7 +382,8 @@
                 <button type="submit" class="btn btn-primary">生成谱面</button>
                 @if (Model.Sheet != null)
                 {
-                    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">打印 / 导出 PDF</button>
+                    <button type="button" class="btn btn-success" id="exportJpegBtn">导出 JPEG</button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">打印</button>
                 }
             </div>
         </form>
@@ -122,15 +391,16 @@
 
     @if (!string.IsNullOrEmpty(Model.ErrorMessage))
     {
-        <div class="alert alert-danger no-print">@Model.ErrorMessage</div>
+        <div class="alert alert-danger no-print edit-panel">@Model.ErrorMessage</div>
     }
 
     @if (Model.Sheet != null)
     {
-        <div class="sheet-paper shadow-sm">
+        <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
             <div class="sheet-title">@Model.Sheet.Title</div>
             <div class="sheet-meta">
                 <span>@Model.KeySignatureText</span>
+                <span>@Model.TimeSignature</span>
                 @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
                 {
                     <span>制谱：@Model.Sheet.TranscribedBy</span>
@@ -142,16 +412,39 @@
             </div>
 
             <div class="sheet-flow">
-                @foreach (var measure in Model.Sheet.Measures)
+                @foreach (var row in Model.MeasureRows)
                 {
-                    <div class="measure-box">
-                        @foreach (var col in measure.Columns)
+                    <div class="measure-row">
+                        @foreach (var measure in row)
                         {
-                            <div class="note-col">
-                                <div class="melody-note">@col.Melody</div>
-                                @foreach (var acc in col.Accompaniment)
+                            var slotMap = measure.Columns
+                                .GroupBy(c => c.Slot)
+                                .ToDictionary(g => g.Key, g => g.ToList());
+
+                            <div class="measure-box">
+                                @for (int slot = 0; slot < Model.Sheet.SlotsPerMeasure; slot++)
                                 {
-                                    <div class="acc-note">@acc</div>
+                                    slotMap.TryGetValue(slot, out var cols);
+                                    int colCount = cols?.Count ?? 0;
+                                    bool tripleHead = cols != null && colCount == 2 && cols.All(c => c.ThirtySecondGroupSize == 3);
+                                    bool tripleTail = cols != null && colCount == 1 && cols[0].ThirtySecondGroupSize == 3;
+                                    <div class="beat-cell @(cols == null ? "is-rest" : "") @(colCount > 1 ? "has-cluster" : "") @(tripleHead ? "triple-head" : "") @(tripleTail ? "triple-tail" : "")">
+                                        @if (cols != null)
+                                        {
+                                            <div class="slot-notes">
+                                                @foreach (var col in cols)
+                                                {
+                                                    <div class="note-col @(col.IsThirtySecond ? "is-32" : "")">
+                                                        <div class="melody-note jp-note @col.Melody.DotClass">@col.Melody.Pitch</div>
+                                                        @foreach (var acc in col.Accompaniment)
+                                                        {
+                                                            <div class="acc-note jp-note @acc.DotClass">@acc.Pitch</div>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
                                 }
                             </div>
                         }
@@ -161,3 +454,141 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/lib/html2canvas/html2canvas.min.js"></script>
+    <script>
+        // 导出 JPEG：把当前谱面区域渲染到 canvas，再下载 .jpeg 文件
+        (function () {
+            var btn = document.getElementById('exportJpegBtn');
+            var paper = document.querySelector('.sheet-paper');
+            if (!btn || !paper) return;
+
+            btn.addEventListener('click', function () {
+                if (btn.disabled) return;
+                if (typeof html2canvas === 'undefined') {
+                    alert('导出失败：导出脚本没有加载成功，请刷新页面后再试。');
+                    return;
+                }
+
+                var oldText = btn.textContent;
+                btn.disabled = true;
+                btn.textContent = '正在导出…';
+
+                var exportWidth = parseFloat(paper.getAttribute('data-export-width')) || 700;
+                var rect = paper.getBoundingClientRect();
+                var targetHeight = Math.round(rect.height * exportWidth / Math.max(1, rect.width));
+                // 先以 2 倍分辨率渲染，再缩回目标宽度做高质量降采样，文字边缘更清晰。
+                // 过大的导出尺寸不再超采样，避免 canvas 过大导致浏览器卡顿或失败。
+                var oversample = (exportWidth <= 1200 && targetHeight <= 7000) ? 2 : 1;
+                html2canvas(paper, {
+                    backgroundColor: getComputedStyle(paper).backgroundColor || '#ffffff',
+                    // 导出的 JPEG 宽度与“谱面宽度 (px)”设置一致（窄屏时也按设置输出）
+                    scale: (exportWidth / Math.max(1, rect.width)) * oversample,
+                    useCORS: true,
+                    logging: false
+                }).then(function (canvas) {
+                    var finalCanvas = document.createElement('canvas');
+                    finalCanvas.width = exportWidth;
+                    finalCanvas.height = Math.round(canvas.height * exportWidth / canvas.width);
+                    var ctx = finalCanvas.getContext('2d');
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(canvas, 0, 0, finalCanvas.width, finalCanvas.height);
+
+                    var title = (document.querySelector('.sheet-title') || {}).textContent || '简谱';
+                    title = title.trim().replace(/[\\/:*?"<>|]+/g, '_') || '简谱';
+                    var link = document.createElement('a');
+                    link.download = title + '.jpeg';
+                    // JPEG 是有损格式，用最高质量减少文字边缘的压缩痕迹。
+                    link.href = finalCanvas.toDataURL('image/jpeg', 1.0);
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                }).catch(function (err) {
+                    alert('导出 JPEG 失败：' + (err && err.message ? err.message : err));
+                }).then(function () {
+                    btn.disabled = false;
+                    btn.textContent = oldText;
+                });
+            });
+        })();
+
+        // 夜间模式：勾选后立刻切换整页 + 谱面，不用提交/刷新
+        (function () {
+            var cb = document.getElementById('NightMode');
+            if (!cb) return;
+
+            function applyNight(on) {
+                document.documentElement.classList.toggle('night-mode', on);
+                var papers = document.querySelectorAll('.sheet-paper');
+                for (var i = 0; i < papers.length; i++) {
+                    papers[i].classList.toggle('night', on);
+                }
+            }
+
+            var saved = null;
+            try { saved = localStorage.getItem('sky-night-mode'); } catch (e) { }
+            if (saved !== null) cb.checked = (saved === '1');
+
+            applyNight(cb.checked);
+
+            cb.addEventListener('change', function () {
+                applyNight(cb.checked);
+                try { localStorage.setItem('sky-night-mode', cb.checked ? '1' : '0'); } catch (e) { }
+            });
+        })();
+
+        // 背景图透明度 / 模糊 / 适配：拖动时立刻预览
+        (function () {
+            var opacity = document.getElementById('backgroundOpacity');
+            var blur = document.getElementById('backgroundBlur');
+            var fit = document.getElementById('BackgroundFit');
+            var opacityValue = document.getElementById('backgroundOpacityValue');
+            var blurValue = document.getElementById('backgroundBlurValue');
+            var paper = document.querySelector('.sheet-paper');
+
+            function updateBackground() {
+                if (opacity && opacityValue) opacityValue.textContent = opacity.value + '%';
+                if (blur && blurValue) blurValue.textContent = blur.value;
+                if (!paper) return;
+
+                if (opacity) paper.style.setProperty('--bg-opacity', (opacity.value / 100).toString());
+                if (blur) paper.style.setProperty('--bg-blur', blur.value + 'px');
+                if (fit) {
+                    if (fit.value === 'repeat') {
+                        paper.style.setProperty('--bg-size', 'contain');
+                        paper.style.setProperty('--bg-repeat', 'repeat');
+                        paper.style.setProperty('--bg-position', 'center');
+                    } else if (fit.value === 'width') {
+                        paper.style.setProperty('--bg-size', '100% auto');
+                        paper.style.setProperty('--bg-repeat', 'no-repeat');
+                        paper.style.setProperty('--bg-position', 'center top');
+                    } else {
+                        paper.style.setProperty('--bg-size', fit.value);
+                        paper.style.setProperty('--bg-repeat', 'no-repeat');
+                        paper.style.setProperty('--bg-position', 'center');
+                    }
+                }
+            }
+
+            if (opacity) opacity.addEventListener('input', updateBackground);
+            if (blur) blur.addEventListener('input', updateBackground);
+            if (fit) fit.addEventListener('change', updateBackground);
+
+            // 选择新背景图后先在当前谱面上即时预览（点“生成谱面”后才会保存/复用）
+            var bgFile = document.getElementById('BackgroundImage');
+            if (bgFile) {
+                bgFile.addEventListener('change', function () {
+                    var f = bgFile.files && bgFile.files[0];
+                    if (!f || !paper || f.type.indexOf('image/') !== 0) return;
+                    var reader = new FileReader();
+                    reader.onload = function (e) {
+                        paper.style.setProperty('--bg-image', "url('" + e.target.result + "')");
+                    };
+                    reader.readAsDataURL(f);
+                });
+            }
+        })();
+    </script>
+}

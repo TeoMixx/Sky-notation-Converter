@@ -1,12 +1,53 @@
-﻿using System.Text.Json;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 
-namespace SkyJianpuConverter; // 如你的项目名是中文，请改成对应命名空间
+namespace Sky简谱转换;
+
+/// <summary>
+/// 简谱中的单个音：数字（1–7）+ 八度层级。
+/// 光遇 15 键的八度显示约定：低音 1~7 不带点，中音 1~7 上方 1 个点，高音 1 上方 2 个点。
+/// </summary>
+public class JianpuNote
+{
+    public string Pitch { get; }
+    /// <summary>-1 = 低音, 0 = 中音, +1 = 高音。</summary>
+    public int Octave { get; }
+    /// <summary>整体音高排序权重，越大音越高。</summary>
+    public int Rank { get; }
+
+    /// <summary>数字上方小点的个数：低音 0 个，中音 1 个，高音 2 个。</summary>
+    public int Dots => Math.Max(0, Octave + 1);
+
+    public string DotClass => Dots == 1 ? "dot1" : Dots >= 2 ? "dot2" : "";
+
+    public JianpuNote(string pitch, int octave)
+    {
+        Pitch = pitch;
+        Octave = octave;
+        Rank = int.TryParse(pitch, out var p) ? (octave + 1) * 7 + p : 0;
+    }
+}
 
 public class ScoreColumn
 {
-    public string Melody { get; set; } = "";
-    public List<string> Accompaniment { get; set; } = new();
+    public JianpuNote Melody { get; set; } = new JianpuNote("1", 0);
+    public List<JianpuNote> Accompaniment { get; set; } = new();
     public string Lyric { get; set; } = "";
+    /// <summary>该列在小节内的格子序号（0 = 第一格）。</summary>
+    public int Slot { get; set; }
+
+    /// <summary>小节内的原始 bit 偏移；同一格里先后发生的多个音按它排序。</summary>
+    public int Order { get; set; }
+
+    /// <summary>这个音是否属于一串 32 分音符（视图里会缩小字号显示）。</summary>
+    public bool IsThirtySecond { get; set; }
+
+    /// <summary>所属那串连续 32 分音符共有几个音（普通音符为 0）。</summary>
+    public int ThirtySecondGroupSize { get; set; }
+
+    /// <summary>在这个 32 分音符串里的序号（从 0 开始）。</summary>
+    public int ThirtySecondPosition { get; set; }
 }
 
 public class ScoreMeasure
@@ -21,40 +62,59 @@ public class ParsedScoreSheet
     public string Author { get; set; } = "";
     public string TranscribedBy { get; set; } = "";
     public double Bpm { get; set; } = 120;
+    public int BitsPerPage { get; set; }
     public int BeatsPerMeasure { get; set; } = 4;
+    public int BeatUnit { get; set; } = 4;
+    public int SlotsPerMeasure { get; set; } = 16;
     public List<ScoreMeasure> Measures { get; set; } = new();
 }
 
 public class SkyScoreConverter
 {
-    // 15 键映射：返回 (音高权重用于排序高低音, 显示符号)
-    private static readonly Dictionary<int, (int PitchRank, string Symbol)> KeyMap = new()
+    // 光遇 15 键 → 简谱（通用约定：低音 1~7｜中音 1~7｜高音 1）。
+    private static readonly Dictionary<int, JianpuNote> KeyMap = new()
     {
-        [0] = (1, "5."),
-        [1] = (2, "6."),
-        [2] = (3, "7."),
-        [3] = (4, "1."),
-        [4] = (5, "2."),
-        [5] = (6, "3"),
-        [6] = (7, "4"),
-        [7] = (8, "5"),
-        [8] = (9, "6"),
-        [9] = (10, "7"),
-        [10] = (11, "1̇"),
-        [11] = (12, "2̇"),
-        [12] = (13, "3̇"),
-        [13] = (14, "4̇"),
-        [14] = (15, "5̇")
+        [0] = new JianpuNote("1", -1),
+        [1] = new JianpuNote("2", -1),
+        [2] = new JianpuNote("3", -1),
+        [3] = new JianpuNote("4", -1),
+        [4] = new JianpuNote("5", -1),
+        [5] = new JianpuNote("6", -1),
+        [6] = new JianpuNote("7", -1),
+        [7] = new JianpuNote("1", 0),
+        [8] = new JianpuNote("2", 0),
+        [9] = new JianpuNote("3", 0),
+        [10] = new JianpuNote("4", 0),
+        [11] = new JianpuNote("5", 0),
+        [12] = new JianpuNote("6", 0),
+        [13] = new JianpuNote("7", 0),
+        [14] = new JianpuNote("1", 1)
     };
 
-    public ParsedScoreSheet ParseToSheet(string rawJson, double beatScale = 1.0, int beatsPerMeasure = 4)
+    /// <param name="beatScale">整体时间缩放倍率（默认 1.0）。</param>
+    /// <param name="beatsPerMeasure">拍号分子，如 4/4 → 4、6/8 → 6。</param>
+    /// <param name="slotsPerMeasure">每小节显示多少格（用户可自定义，默认 16）。</param>
+    /// <param name="beatUnit">拍号分母，如 4/4 → 4、6/8 → 8。一小节的 bit 数 = 分子 × 16 ÷ 分母。</param>
+    public ParsedScoreSheet ParseToSheet(string rawJson, double beatScale = 1.0, int beatsPerMeasure = 4, int slotsPerMeasure = 16, int beatUnit = 4, string? fallbackTitle = null, double? bpmOverride = null)
     {
+        beatsPerMeasure = Math.Clamp(beatsPerMeasure, 1, 32);
+        beatUnit = Math.Clamp(beatUnit, 1, 32);
+        slotsPerMeasure = Math.Clamp(slotsPerMeasure, 1, 64);
+
         var sheet = new ParsedScoreSheet
         {
-            BeatsPerMeasure = Math.Max(1, beatsPerMeasure)
+            BeatsPerMeasure = beatsPerMeasure,
+            BeatUnit = beatUnit,
+            SlotsPerMeasure = slotsPerMeasure
         };
 
-        using var doc = JsonDocument.Parse(rawJson);
+        // Sky Studio 的 ABC1/5 文本格式（第一行 <DontCopyThisLine>，第二行是 A1..C5 和 . 的格子）
+        // 先转换成等价的 Sky Studio JSON 再走同一条解析流程。
+        string text = rawJson.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        if (text.StartsWith("<DontCopyThisLine>", StringComparison.Ordinal))
+            text = ConvertAbcToJson(text, fallbackTitle);
+
+        using var doc = JsonDocument.Parse(text);
         JsonElement song = doc.RootElement.ValueKind == JsonValueKind.Array
             ? doc.RootElement.EnumerateArray().FirstOrDefault()
             : doc.RootElement;
@@ -68,11 +128,41 @@ public class SkyScoreConverter
         sheet.Bpm = song.TryGetProperty("bpm", out var bpmProp) && bpmProp.TryGetDouble(out var b) && b > 0
             ? b
             : 120.0;
+        if (bpmOverride.HasValue && double.IsFinite(bpmOverride.Value) && bpmOverride.Value > 0)
+            sheet.Bpm = bpmOverride.Value;
+        sheet.BitsPerPage = song.TryGetProperty("bitsPerPage", out var bitsProp) && bitsProp.TryGetInt32(out var bits) && bits > 0
+            ? bits
+            : 0;
 
-        if (!song.TryGetProperty("songNotes", out var notesProp) || notesProp.ValueKind != JsonValueKind.Array)
+        JsonElement notesProp;
+        bool hasNotes = song.TryGetProperty("songNotes", out var rawNotesProp) && rawNotesProp.ValueKind == JsonValueKind.Array;
+        if (hasNotes && rawNotesProp.GetArrayLength() > 0 && rawNotesProp[0].ValueKind == JsonValueKind.Number)
+        {
+            // Sky Studio 加密谱：songNotes 是一串数字，解密后才是 [{time,key},...] 的 JSON。
+            string decryptedJson;
+            try
+            {
+                decryptedJson = DecryptSongNotes(rawNotesProp);
+            }
+            catch (Exception ex)
+            {
+                throw new FormatException("加密乐谱解密失败：" + ex.Message);
+            }
+
+            using var decryptedDoc = JsonDocument.Parse(decryptedJson);
+            notesProp = decryptedDoc.RootElement.Clone();
+            hasNotes = notesProp.ValueKind == JsonValueKind.Array;
+        }
+        else
+        {
+            notesProp = rawNotesProp;
+        }
+
+        if (!hasNotes)
             return sheet;
 
-        var grouped = new SortedDictionary<double, List<(int Rank, string Symbol)>>();
+        // 按同一时间点聚成一列（和弦）。
+        var grouped = new SortedDictionary<double, List<JianpuNote>>();
         foreach (var note in notesProp.EnumerateArray())
         {
             double time = note.TryGetProperty("time", out var tProp) && tProp.TryGetDouble(out var tVal) ? tVal : 0.0;
@@ -82,10 +172,10 @@ public class SkyScoreConverter
             {
                 if (!grouped.TryGetValue(time, out var list))
                 {
-                    list = new List<(int, string)>();
+                    list = new List<JianpuNote>();
                     grouped[time] = list;
                 }
-                if (!list.Any(x => x.Symbol == info.Symbol))
+                if (!list.Any(x => x.Pitch == info.Pitch && x.Octave == info.Octave))
                     list.Add(info);
             }
         }
@@ -93,46 +183,80 @@ public class SkyScoreConverter
         if (grouped.Count == 0)
             return sheet;
 
-        double msPerBeat = (60000.0 / sheet.Bpm) * beatScale;
+        // Sky 的时间单位是“1 bit = 60000/bpm 毫秒”。
+        double msPerBit = (60000.0 / sheet.Bpm) * Math.Max(0.001, beatScale);
+        // 用户规则：4/4 每小节 8 个数字（含休止），3/4 → 6，2/4 → 4，8/8 → 16，8/4 → 16。
+        // 每个“数字格”对应 1 个原始 bit（十六分音符位），所以一小节的 bit 数 = slotsPerMeasure。
+        // 空着的 bit 位显示为休止（空白格）。
+        int measureBits = Math.Max(1, slotsPerMeasure);
+        sheet.BitsPerPage = measureBits;
         double startTime = grouped.Keys.First();
 
-        var allColumns = new List<(double BeatPos, ScoreColumn Col)>();
-        foreach (var (time, notes) in grouped)
+        // 先找出连续的 32 分音符（相邻时间差约 0.5 bit），只给它们打标记。
+        var groupedItems = grouped.ToList();
+        var isThirtySecond = new bool[groupedItems.Count];
+        var thirtySecondGroupSize = new int[groupedItems.Count];
+        var thirtySecondPosition = new int[groupedItems.Count];
+        for (int i = 0; i < groupedItems.Count; )
         {
-            var ordered = notes.OrderByDescending(x => x.Rank).ToList();
-            string melody = ordered[0].Symbol;
-            var acc = ordered.Skip(1).OrderBy(x => x.Rank).Select(x => x.Symbol).ToList();
-
-            double beatPos = Math.Max(0.0, (time - startTime) / msPerBeat);
-            allColumns.Add((beatPos, new ScoreColumn
+            int runEnd = i;
+            while (runEnd + 1 < groupedItems.Count)
             {
-                Melody = melody,
-                Accompaniment = acc
-            }));
-        }
-
-        // 按每小节拍数分组
-        var measureBuckets = new SortedDictionary<int, List<ScoreColumn>>();
-        foreach (var item in allColumns)
-        {
-            int measureIdx = (int)Math.Floor(item.BeatPos / sheet.BeatsPerMeasure);
-            if (!measureBuckets.TryGetValue(measureIdx, out var cols))
-            {
-                cols = new List<ScoreColumn>();
-                measureBuckets[measureIdx] = cols;
+                double gap = (groupedItems[runEnd + 1].Key - groupedItems[runEnd].Key) / msPerBit;
+                if (Math.Abs(gap - 0.5) > 0.15) break;
+                runEnd++;
             }
-            cols.Add(item.Col);
-        }
-
-        foreach (var (idx, cols) in measureBuckets)
-        {
-            sheet.Measures.Add(new ScoreMeasure
+            if (runEnd > i)
             {
-                Index = idx + 1,
-                Columns = cols
-            });
+                int runSize = runEnd - i + 1;
+                for (int k = i; k <= runEnd; k++)
+                {
+                    isThirtySecond[k] = true;
+                    thirtySecondGroupSize[k] = runSize;
+                    thirtySecondPosition[k] = k - i;
+                }
+            }
+            i = runEnd + 1;
         }
 
+        // 每个时间点按它实际所属的 16 分格定位（floor + 小量浮点修正）。
+        // 这样 32 分音符不会被四舍五入挪到别的拍位，跨两格的 3 个 32 分音符
+        // 会变成“前一格 2 个 + 后一格 1 个”，和上面小节的拍列保持上下对齐。
+        var measureBuckets = new SortedDictionary<int, List<ScoreColumn>>();
+        int order = 0;
+
+        for (int i = 0; i < groupedItems.Count; i++)
+        {
+            double bitPos = Math.Max(0.0, (groupedItems[i].Key - startTime) / msPerBit);
+            int bitIndex = Math.Max(0, (int)Math.Floor(bitPos + 0.01));
+            int measureIdx = bitIndex / measureBits;
+            int bitOffset = bitIndex % measureBits;
+            int slot = (int)((long)bitOffset * slotsPerMeasure / measureBits);
+            slot = Math.Clamp(slot, 0, slotsPerMeasure - 1);
+
+            AddColumn(measureBuckets, measureIdx, slot, groupedItems[i].Value, order++,
+                isThirtySecond[i], thirtySecondGroupSize[i], thirtySecondPosition[i]);
+        }
+
+        // 补齐中间没有任何音的“空小节”，否则整小节休止会让后面的小节错位。
+        int lastMeasureIdx = measureBuckets.Count == 0 ? -1 : measureBuckets.Keys.Last();
+        for (int idx = 0; idx <= lastMeasureIdx; idx++)
+        {
+            var measure = new ScoreMeasure { Index = idx + 1 };
+            if (measureBuckets.TryGetValue(idx, out var cols))
+            {
+                // 同一格里的多个音按原始 bit 偏移（先后顺序）排列。
+                measure.Columns = cols
+                    .OrderBy(c => c.Slot)
+                    .ThenBy(c => c.Order)
+                    .ToList();
+            }
+            sheet.Measures.Add(measure);
+        }
+
+        // 32 分音符不合并、不丢，也不顺延：每两个 32 分音符占 1 个 16 分格（并排缩小显示），
+        // 3 个 32 分音符会自然分成前一格 2 个 + 后一格 1 个，和上下小节的拍列对齐。
+        // 没有音的格就是休止符。
         return sheet;
     }
 
@@ -143,11 +267,154 @@ public class SkyScoreConverter
             : fallback;
     }
 
+    private static void AddColumn(
+        SortedDictionary<int, List<ScoreColumn>> buckets,
+        int measureIdx, int slot, List<JianpuNote> notes, int order,
+        bool isThirtySecond = false, int thirtySecondGroupSize = 0, int thirtySecondPosition = 0)
+    {
+        if (!buckets.TryGetValue(measureIdx, out var cols))
+        {
+            cols = new List<ScoreColumn>();
+            buckets[measureIdx] = cols;
+        }
+
+        var ordered = notes.OrderByDescending(x => x.Rank).ToList();
+        cols.Add(new ScoreColumn
+        {
+            Melody = ordered[0],
+            // 伴奏从上到下按音高从高到低排列（与参考谱面一致）。
+            Accompaniment = ordered.Skip(1).ToList(),
+            Slot = slot,
+            Order = order,
+            IsThirtySecond = isThirtySecond,
+            ThirtySecondGroupSize = thirtySecondGroupSize,
+            ThirtySecondPosition = thirtySecondPosition
+        });
+    }
+
+    // 兼容 "Key0"、"1Key0"、"2Key14" 等形式：取 "Key" 之后的数字。
     private static int? ParseKeyIndex(string keyStr)
     {
         if (string.IsNullOrWhiteSpace(keyStr)) return null;
         int idx = keyStr.IndexOf("Key", StringComparison.OrdinalIgnoreCase);
         if (idx < 0) return null;
         return int.TryParse(keyStr[(idx + 3)..].Trim(), out int val) ? val : null;
+    }
+
+    // ---- Sky Studio ABC1/5 文本格式 ----
+
+    private static readonly string[] AbcNoteNames =
+    {
+        "A1", "A2", "A3", "A4", "A5",
+        "B1", "B2", "B3", "B4", "B5",
+        "C1", "C2", "C3", "C4", "C5"
+    };
+
+    /// <summary>
+    /// 把 Sky Studio 的 ABC1/5 文本格式转成等价的 Sky Studio JSON 字符串。
+    /// 第一行：&lt;DontCopyThisLine&gt; bpm pitchLevel bitsPerPage 原作者 制谱者 [rhythm...]
+    /// 第二行：每个格子用空格分隔；"." 是空拍，A1..C5 是 15 个键，连续写表示和弦。
+    /// </summary>
+    private static string ConvertAbcToJson(string text, string? title)
+    {
+        string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        int headerIndex = 0;
+        while (headerIndex < lines.Length && string.IsNullOrWhiteSpace(lines[headerIndex])) headerIndex++;
+        if (headerIndex + 1 >= lines.Length)
+            throw new FormatException("ABC 乐谱缺少音符行。");
+
+        string[] header = lines[headerIndex].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (header.Length < 6 || header[0] != "<DontCopyThisLine>")
+            throw new FormatException("ABC 乐谱头部格式不正确。");
+
+        if (!double.TryParse(header[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double bpm) || bpm <= 0)
+            throw new FormatException("ABC 乐谱的 bpm 无效。");
+        if (!int.TryParse(header[2], out int pitchLevel)) pitchLevel = 0;
+        if (!int.TryParse(header[3], out int bitsPerPage) || bitsPerPage <= 0) bitsPerPage = 16;
+
+        string originalAuthor = header[4];
+        string transcriber = header[5];
+
+        string[] cells = lines[headerIndex + 1]
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (cells.Length == 0)
+            throw new FormatException("ABC 乐谱的音符行是空的。");
+
+        using var ms = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(ms))
+        {
+            writer.WriteStartArray();
+            writer.WriteStartObject();
+            writer.WriteString("name", string.IsNullOrWhiteSpace(title) ? "未命名" : title);
+            writer.WriteString("author", originalAuthor);
+            writer.WriteString("transcribedBy", transcriber);
+            writer.WriteBoolean("isComposed", true);
+            writer.WriteNumber("bpm", bpm);
+            writer.WriteNumber("bitsPerPage", bitsPerPage);
+            writer.WriteNumber("pitchLevel", pitchLevel);
+            writer.WriteBoolean("isEncrypted", false);
+            writer.WritePropertyName("songNotes");
+            writer.WriteStartArray();
+
+            // 1 tick = 1 bit = 60000 / bpm 毫秒（和 JSON 的 time 同一套时间单位）
+            double tickMs = 60000.0 / bpm;
+            for (int tick = 0; tick < cells.Length; tick++)
+            {
+                string cell = cells[tick];
+                if (cell == ".") continue;
+                if (cell.Length % 2 != 0)
+                    throw new FormatException($"ABC 乐谱第 {tick + 1} 个格子的音符格式不正确：{cell}");
+
+                for (int pos = 0; pos < cell.Length; pos += 2)
+                {
+                    string noteName = cell.Substring(pos, 2).ToUpperInvariant();
+                    int keyIndex = Array.IndexOf(AbcNoteNames, noteName);
+                    if (keyIndex < 0)
+                        throw new FormatException($"ABC 乐谱包含未知音符：{noteName}");
+
+                    writer.WriteStartObject();
+                    writer.WriteNumber("time", tick * tickMs);
+                    writer.WriteString("key", "1Key" + keyIndex);
+                    writer.WriteEndObject();
+                }
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    // ---- Sky Studio 加密 JSON 的解密 ----
+
+    private const string SheetDecryptKey = "TB,R&Q}-ULFXF7={nU7v?fy#Khr9Mhuu";
+    private const string SheetDecryptSignature = "ztB_kaFeQe/wa8Kq{r_jz!r=P])hQL(f";
+
+    private static string DecryptSongNotes(JsonElement encryptedNotes)
+    {
+        var sb = new StringBuilder();
+        int index = 0;
+
+        foreach (var item in encryptedNotes.EnumerateArray())
+        {
+            if (!item.TryGetInt32(out int value))
+                throw new FormatException("songNotes 不是整数数组。");
+
+            int code = value - SheetDecryptKey[index % SheetDecryptKey.Length] + 100;
+            if (code < 0 || code > 0xFFFF)
+                throw new FormatException("加密音符数据超出了有效字符范围。");
+
+            sb.Append((char)code);
+            index++;
+        }
+
+        string decrypted = sb.ToString();
+        int sigIndex = decrypted.IndexOf(SheetDecryptSignature, StringComparison.Ordinal);
+        if (sigIndex >= 0)
+            decrypted = decrypted.Remove(sigIndex, SheetDecryptSignature.Length);
+
+        return decrypted;
     }
 }
