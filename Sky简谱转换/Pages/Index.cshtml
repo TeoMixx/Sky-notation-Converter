@@ -1,0 +1,163 @@
+﻿@page
+@model SkyJianpuConverter.Pages.IndexModel
+@{
+    ViewData["Title"] = "简谱排版预览";
+}
+
+<style>
+    .sheet-paper {
+        background: #fff;
+        color: #111;
+        padding: 28px 32px;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    .sheet-title {
+        text-align: center;
+        font-size: 24px;
+        font-weight: 700;
+        margin-bottom: 12px;
+    }
+
+    .sheet-meta {
+        display: flex;
+        justify-content: flex-end;
+        gap: 24px;
+        font-size: 14px;
+        color: #444;
+        margin-bottom: 20px;
+    }
+
+    .sheet-flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        row-gap: 22px;
+    }
+
+    .measure-box {
+        display: inline-flex;
+        align-items: stretch;
+        border-right: 1.5px solid #333;
+        padding: 0 12px;
+        margin-bottom: 6px;
+    }
+
+        .measure-box:first-child {
+            border-left: 1.5px solid #333;
+        }
+
+    .note-col {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        min-width: 28px;
+        padding: 0 5px;
+    }
+
+    .melody-note {
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.5;
+        color: #111;
+    }
+
+    .acc-note {
+        font-size: 14px;
+        line-height: 1.35;
+        color: #d97706;
+    }
+
+    @@media print {
+        .no-print, header, footer, nav {
+            display: none !important;
+        }
+
+        .sheet-paper {
+            border: none;
+            padding: 0;
+        }
+    }
+</style>
+
+<div class="container py-4">
+    <div class="no-print mb-4">
+        <h3 class="mb-3">Sky Studio 转垂直对齐简谱</h3>
+        <form method="post" enctype="multipart/form-data" class="card p-3 shadow-sm">
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">上传乐谱文件（.txt / .json）</label>
+                    <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="KeySignatureText" class="form-label fw-bold">调号标注</label>
+                    <input asp-for="KeySignatureText" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="BeatsPerMeasure" class="form-label fw-bold">每小节拍数</label>
+                    <input asp-for="BeatsPerMeasure" type="number" min="1" max="12" class="form-control" />
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="BeatScale" class="form-label fw-bold">节拍倍率</label>
+                    <input asp-for="BeatScale" type="number" step="0.1" min="0.1" max="10" class="form-control" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold">或直接粘贴 JSON 文本</label>
+                <textarea asp-for="RawJsonInput" rows="4" class="form-control font-monospace"></textarea>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">生成谱面</button>
+                @if (Model.Sheet != null)
+                {
+                    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">打印 / 导出 PDF</button>
+                }
+            </div>
+        </form>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger no-print">@Model.ErrorMessage</div>
+    }
+
+    @if (Model.Sheet != null)
+    {
+        <div class="sheet-paper shadow-sm">
+            <div class="sheet-title">@Model.Sheet.Title</div>
+            <div class="sheet-meta">
+                <span>@Model.KeySignatureText</span>
+                @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
+                {
+                    <span>制谱：@Model.Sheet.TranscribedBy</span>
+                }
+                else if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
+                {
+                    <span>作者：@Model.Sheet.Author</span>
+                }
+            </div>
+
+            <div class="sheet-flow">
+                @foreach (var measure in Model.Sheet.Measures)
+                {
+                    <div class="measure-box">
+                        @foreach (var col in measure.Columns)
+                        {
+                            <div class="note-col">
+                                <div class="melody-note">@col.Melody</div>
+                                @foreach (var acc in col.Accompaniment)
+                                {
+                                    <div class="acc-note">@acc</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
