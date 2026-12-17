@@ -646,6 +646,86 @@
         background: #1c2634;
     }
 
+    .file-drop-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+        opacity: 0;
+    }
+
+        .file-drop-input:focus-visible + .file-drop {
+            outline: 3px solid rgba(217, 119, 6, .22);
+            outline-offset: 2px;
+        }
+
+    .file-drop {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 11px;
+        width: 100%;
+        min-height: 64px;
+        padding: 12px 16px;
+        border: 1.5px dashed var(--app-border-strong);
+        border-radius: 13px;
+        background: var(--app-surface-soft);
+        color: var(--app-text-soft);
+        text-align: center;
+        cursor: pointer;
+        transition: border-color .15s ease, background-color .15s ease;
+    }
+
+        .file-drop:hover {
+            border-color: #d89b4a;
+            background: var(--app-accent-soft);
+        }
+
+    .file-drop-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-size: 17px;
+        font-weight: 500;
+        line-height: 1;
+    }
+
+    .file-drop-copy {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+    }
+
+    .file-drop-title {
+        max-width: 240px;
+        overflow: hidden;
+        color: var(--app-text-soft);
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .file-drop-hint {
+        margin-top: 2px;
+        color: var(--app-faint);
+        font-size: 11px;
+        line-height: 1.3;
+    }
+
     .file-actions {
         display: flex;
         flex-wrap: wrap;
@@ -1087,7 +1167,14 @@
                     <div class="field-grid">
                         <div class="field field-full">
                             <label asp-for="ScoreFile" class="form-label">上传乐谱文件 <span class="label-hint">.txt / .json</span></label>
-                            <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
+                            <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="file-drop-input" />
+                            <label for="ScoreFile" class="file-drop">
+                                <span class="file-drop-icon" aria-hidden="true">↑</span>
+                                <span class="file-drop-copy">
+                                    <span class="file-drop-title" id="scoreFileDropTitle">点击选择乐谱文件</span>
+                                    <span class="file-drop-hint" id="scoreFileDropHint">.txt / .json · 点击浏览</span>
+                                </span>
+                            </label>
                         </div>
                     </div>
                     <div class="file-actions">
@@ -1510,6 +1597,8 @@
             var raw = document.getElementById('RawJsonInput');
             var status = document.getElementById('scoreFileReadStatus');
             var clearBtn = document.getElementById('clearScoreFileBtn');
+            var dropTitle = document.getElementById('scoreFileDropTitle');
+            var dropHint = document.getElementById('scoreFileDropHint');
             if (!fileInput || !raw) return;
 
             function setStatus(msg) { if (status) status.textContent = msg || ''; }
@@ -1517,6 +1606,8 @@
             fileInput.addEventListener('change', function () {
                 var f = fileInput.files && fileInput.files[0];
                 if (!f) return;
+                if (dropTitle) dropTitle.textContent = f.name;
+                if (dropHint) dropHint.textContent = '已选择 · 点击可更换';
                 setStatus('正在读取文件内容…');
                 var reader = new FileReader();
                 reader.onload = function (e) {
@@ -1558,6 +1649,8 @@
                         delete raw.dataset.autofilled;
                     }
                     fileInput.setAttribute('name', 'ScoreFile');
+                    if (dropTitle) dropTitle.textContent = '点击选择乐谱文件';
+                    if (dropHint) dropHint.textContent = '.txt / .json · 点击浏览';
                     setStatus('');
                 });
             }
