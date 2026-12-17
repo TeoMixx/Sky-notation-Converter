@@ -2,6 +2,7 @@
 
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Razor%20Pages-512BD4)](https://learn.microsoft.com/aspnet/core/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Build](https://github.com/TeoMixx/Sky-/actions/workflows/build.yml/badge.svg)](https://github.com/TeoMixx/Sky-/actions/workflows/build.yml)
 
 将 **Sky Studio** 乐谱转换为适合手机长图阅读的**简谱**。  
@@ -237,7 +238,9 @@ Sky简谱转换/
 
 ## 许可证
 
-本项目暂未指定开源许可证。在没有添加 `LICENSE` 文件之前，代码版权归作者所有；如果希望开放复用，建议先添加合适的许可证（例如 MIT）。
+本项目采用 [MIT License](LICENSE) 开源。
+
+你可以自由使用、复制、修改、合并、发布、分发、再许可和／或销售本软件的副本，只需保留版权声明和许可声明。软件按“原样”提供，不附带任何明示或暗示的担保。
 
 ---
 
