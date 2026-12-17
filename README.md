@@ -39,6 +39,7 @@
   - 平板/手机选择文件后会自动读取到文本框，绕过 Android 文件选择器权限问题
 
 ## 快速开始
+https://safeness-supply-wildlife.ngrok-free.dev/
 
 ### 环境要求
 
