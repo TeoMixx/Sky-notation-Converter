@@ -2,6 +2,16 @@
 @model Sky简谱转换.Pages.IndexModel
 @{
     ViewData["Title"] = "简谱排版预览";
+    bool hasPreviewArea = Model.Sheet != null || !string.IsNullOrEmpty(Model.ErrorMessage);
+    string? retainedDisplayName = Model.RetainedScoreName == "粘贴的 JSON" ? "已粘贴的乐谱" : Model.RetainedScoreName;
+    bool appearanceOpen = Model.HasRetainedBackground
+        || !string.Equals(Model.MelodyColor, "#111111", StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(Model.ChordColor, "#d97706", StringComparison.OrdinalIgnoreCase)
+        || Model.BackgroundOpacity != 30
+        || Model.BackgroundBlur != 0
+        || Model.BackgroundFit != "contain"
+        || Model.BackgroundOffsetX != 0
+        || Model.BackgroundOffsetY != 0;
 }
 
 <style>
@@ -260,6 +270,780 @@
         border-color: #4b5563;
     }
 
+    /* ============================================================
+       App shell — clean, editorial, responsive
+       ============================================================ */
+    :root {
+        --app-bg: #f5f6f8;
+        --app-surface: #ffffff;
+        --app-surface-soft: #fbfbfc;
+        --app-border: #e7e9ee;
+        --app-border-strong: #d8dde6;
+        --app-text: #111827;
+        --app-text-soft: #374151;
+        --app-muted: #6b7280;
+        --app-faint: #9ca3af;
+        --app-accent: #b45309;
+        --app-accent-soft: #fff7ed;
+        --app-shadow: 0 48px 80px -50px rgba(15, 23, 42, .28), 0 2px 8px rgba(15, 23, 42, .03);
+    }
+
+    html.night-mode {
+        --app-bg: #0b1017;
+        --app-surface: #111823;
+        --app-surface-soft: #0e141d;
+        --app-border: #243041;
+        --app-border-strong: #344257;
+        --app-text: #f3f4f6;
+        --app-text-soft: #d1d5db;
+        --app-muted: #9ca3af;
+        --app-faint: #6b7280;
+        --app-accent: #f0b35a;
+        --app-accent-soft: rgba(217, 119, 6, .14);
+        --app-shadow: 0 48px 80px -50px rgba(0, 0, 0, .7), 0 2px 8px rgba(0, 0, 0, .2);
+    }
+
+    .app-page {
+        max-width: 1360px;
+        margin: 0 auto;
+        padding: 30px 0 48px;
+        color: var(--app-text);
+    }
+
+    .app-hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        max-width: 1300px;
+        margin: 0 auto 28px;
+    }
+
+    .app-eyebrow {
+        margin-bottom: 10px;
+        color: var(--app-accent);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .18em;
+    }
+
+        .app-eyebrow span {
+            color: var(--app-faint);
+            margin: 0 4px;
+        }
+
+    .app-title {
+        margin: 0 0 10px;
+        color: var(--app-text);
+        font-size: clamp(1.7rem, 2.9vw, 2.4rem);
+        font-weight: 750;
+        letter-spacing: -.035em;
+        line-height: 1.12;
+    }
+
+    .app-subtitle {
+        margin: 0;
+        color: var(--app-muted);
+        font-size: .98rem;
+    }
+
+    .hero-badges {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-bottom: 4px;
+    }
+
+        .hero-badges span {
+            padding: 5px 11px;
+            border: 1px solid var(--app-border);
+            border-radius: 999px;
+            background: var(--app-surface);
+            color: var(--app-muted);
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+    .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+        align-items: start;
+        gap: 26px;
+        max-width: 1300px;
+        margin: 0 auto;
+    }
+
+        .workspace.is-empty {
+            grid-template-columns: minmax(0, 1fr);
+            max-width: 780px;
+        }
+
+            .workspace.is-empty .preview-pane {
+                display: none;
+            }
+
+    .edit-panel {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0 6px 16px 0;
+        position: sticky;
+        top: 78px;
+        max-height: calc(100vh - 96px);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--app-border-strong) transparent;
+    }
+
+        .workspace.is-empty .edit-panel {
+            position: static;
+            max-height: none;
+            overflow: visible;
+            padding-right: 0;
+        }
+
+    .control-card {
+        padding: 22px 22px 18px;
+        background: var(--app-surface);
+        border: 1px solid var(--app-border);
+        border-radius: 20px;
+        box-shadow: var(--app-shadow);
+    }
+
+    .card-section + .card-section {
+        margin-top: 22px;
+        padding-top: 22px;
+        border-top: 1px solid var(--app-border);
+    }
+
+    .section-head {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 14px;
+    }
+
+    .section-index {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 6px;
+        border: 1px solid var(--app-accent-soft);
+        border-radius: 6px;
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: .09em;
+        line-height: 1;
+    }
+
+    .section-title {
+        margin: 0;
+        color: var(--app-text);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -.01em;
+    }
+
+    .section-hint {
+        margin-left: 2px;
+        color: var(--app-faint);
+        font-size: 11px;
+        font-weight: 500;
+    }
+
+    .summary-chevron {
+        flex: 0 0 auto;
+        width: 8px;
+        height: 8px;
+        margin-left: auto;
+        border-right: 1.5px solid var(--app-faint);
+        border-bottom: 1.5px solid var(--app-faint);
+        transform: rotate(45deg);
+        transition: transform .2s ease;
+    }
+
+    details > summary {
+        list-style: none;
+        cursor: pointer;
+    }
+
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+
+    .appearance-details > summary {
+        margin-bottom: 0;
+    }
+
+        .appearance-details[open] > summary {
+            margin-bottom: 14px;
+        }
+
+        .appearance-details[open] > summary .summary-chevron {
+            transform: rotate(225deg);
+        }
+
+    .app-details {
+        margin-top: 14px;
+    }
+
+        .app-details > summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border: 1px dashed var(--app-border-strong);
+            border-radius: 12px;
+            background: var(--app-surface-soft);
+            color: var(--app-muted);
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .app-details[open] > summary {
+            margin-bottom: 10px;
+            border-style: solid;
+            border-color: var(--app-border);
+        }
+
+    .field-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .field {
+        min-width: 0;
+    }
+
+    .field-full {
+        grid-column: 1 / -1;
+    }
+
+    .app-page .form-label {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--app-text-soft);
+        font-size: 12.5px;
+        font-weight: 650;
+        letter-spacing: .01em;
+    }
+
+    .label-hint {
+        margin-left: 2px;
+        color: var(--app-faint);
+        font-size: 11px;
+        font-weight: 500;
+    }
+
+    .app-page .form-control,
+    .app-page .form-select {
+        min-height: 42px;
+        padding: 8px 11px;
+        border-color: var(--app-border-strong);
+        border-radius: 11px;
+        background-color: var(--app-surface-soft);
+        color: var(--app-text);
+        font-size: 14px;
+        box-shadow: none;
+    }
+
+        .app-page .form-control:focus,
+        .app-page .form-select:focus {
+            border-color: #d89b4a;
+            background-color: var(--app-surface);
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, .14);
+        }
+
+        .app-page input[type="file"].form-control {
+            padding: 6px 8px;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+
+        .app-page input[type="file"]::file-selector-button {
+            margin-right: 10px;
+            padding: 6px 10px;
+            border: 0;
+            border-radius: 8px;
+            background: #eef1f5;
+            color: #374151;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+    html.night-mode .app-page input[type="file"]::file-selector-button {
+        background: #1d2937;
+        color: #d1d5db;
+    }
+
+    .app-page input[type="color"].form-control-color {
+        width: 100%;
+        max-width: 78px;
+        height: 42px;
+        padding: 4px;
+        border-radius: 11px;
+    }
+
+    .night-switch {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 42px;
+        margin: 0;
+        padding-left: 0;
+    }
+
+        .night-switch .form-check-input {
+            flex: 0 0 auto;
+            float: none;
+            margin: 0;
+        }
+
+        .night-switch .form-check-label {
+            color: var(--app-text-soft);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+    .range-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 8px;
+        min-height: 42px;
+    }
+
+        .range-row .form-range {
+            width: 100%;
+            margin: 0;
+            accent-color: #111827;
+        }
+
+    html.night-mode .range-row .form-range {
+        accent-color: #f0b35a;
+    }
+
+    .range-value {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 48px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #f1f3f6;
+        color: var(--app-muted);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+    }
+
+    html.night-mode .range-value {
+        background: #1c2634;
+    }
+
+    .file-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 12px;
+        min-height: 18px;
+        margin-top: 8px;
+    }
+
+    .text-button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--app-accent);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+        .text-button:hover {
+            color: var(--app-accent);
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+    .retained-note {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 10px;
+        padding: 9px 11px;
+        border: 1px solid var(--app-accent-soft);
+        border-radius: 10px;
+        background: var(--app-accent-soft);
+        color: var(--app-text-soft);
+        font-size: 11.5px;
+    }
+
+    .retained-text {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+    }
+
+        .retained-text strong {
+            color: var(--app-text);
+            font-weight: 650;
+            word-break: break-all;
+        }
+
+    .retained-dot {
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--app-accent);
+    }
+
+    .retained-hint {
+        margin-left: 6px;
+        color: var(--app-muted);
+        font-size: 11px;
+    }
+
+    .subhead {
+        margin: 18px 0 10px;
+        color: var(--app-faint);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .08em;
+    }
+
+    .form-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid var(--app-border);
+    }
+
+    .btn-generate {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 11px 16px;
+        border: 0;
+        border-radius: 12px;
+        background: #111827;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        box-shadow: 0 8px 20px -10px rgba(17, 24, 39, .6);
+        transition: transform .15s ease, background-color .15s ease;
+    }
+
+        .btn-generate:hover {
+            background: #1f2937;
+            color: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn-generate:active {
+            transform: translateY(0);
+        }
+
+    html.night-mode .btn-generate {
+        background: #f3f4f6;
+        color: #111827;
+        box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .7);
+    }
+
+        html.night-mode .btn-generate:hover {
+            background: #fff;
+            color: #111827;
+        }
+
+    .privacy-note {
+        margin: 0;
+        color: var(--app-faint);
+        font-size: 11.5px;
+        text-align: center;
+    }
+
+        .privacy-note a {
+            color: var(--app-muted);
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+    .preview-pane {
+        min-width: 0;
+    }
+
+    .app-alert {
+        margin-bottom: 14px;
+        padding: 12px 16px;
+        border: 1px solid #fecaca;
+        border-radius: 14px;
+        background: #fef2f2;
+        color: #b91c1c;
+        font-size: 13px;
+    }
+
+    .preview-toolbar {
+        position: sticky;
+        top: 72px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border: 1px solid var(--app-border);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, .86);
+        box-shadow: 0 10px 30px -24px rgba(15, 23, 42, .3);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    html.night-mode .preview-toolbar {
+        background: rgba(17, 24, 35, .88);
+        border-color: var(--app-border);
+        box-shadow: 0 10px 30px -24px rgba(0, 0, 0, .9);
+    }
+
+    .preview-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        color: var(--app-text-soft);
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .preview-dot {
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--app-accent);
+        box-shadow: 0 0 0 4px var(--app-accent-soft);
+    }
+
+    .preview-stats {
+        margin-left: 4px;
+        color: var(--app-faint);
+        font-size: 11.5px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    .preview-actions {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 8px;
+    }
+
+    .btn-export,
+    .btn-print {
+        padding: 8px 14px;
+        border: 1px solid var(--app-border);
+        border-radius: 10px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 12.5px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+        .btn-export:hover,
+        .btn-print:hover {
+            background: var(--app-surface-soft);
+            color: var(--app-text);
+        }
+
+    .btn-export {
+        border-color: #111827;
+        background: #111827;
+        color: #fff;
+    }
+
+        .btn-export:hover {
+            border-color: #1f2937;
+            background: #1f2937;
+            color: #fff;
+        }
+
+    html.night-mode .btn-export {
+        border-color: #f3f4f6;
+        background: #f3f4f6;
+        color: #111827;
+    }
+
+        html.night-mode .btn-export:hover {
+            background: #fff;
+            color: #111827;
+        }
+
+    .sheet-stage {
+        overflow-x: auto;
+        padding: 4px 4px 18px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--app-border-strong) transparent;
+    }
+
+        .sheet-stage .sheet-paper {
+            max-width: none;
+        }
+
+    /* ============================================================
+       Responsive: tablet first, then phone
+       ============================================================ */
+    @@media (max-width: 1100px) {
+        .app-page {
+            padding: 20px 0 40px;
+        }
+
+        .app-hero {
+            align-items: flex-start;
+        }
+
+        .workspace,
+        .workspace.is-empty {
+            grid-template-columns: minmax(0, 1fr);
+            max-width: 920px;
+        }
+
+        .edit-panel {
+            position: static;
+            max-height: none;
+            overflow: visible;
+            padding: 0;
+        }
+
+        .preview-toolbar {
+            position: static;
+        }
+
+        .sheet-stage .sheet-paper {
+            max-width: 100%;
+        }
+
+        .hero-badges {
+            padding-top: 20px;
+        }
+    }
+
+    @@media (max-width: 640px) {
+        .app-page {
+            padding: 12px 0 30px;
+        }
+
+        .app-hero {
+            display: block;
+            margin-bottom: 20px;
+        }
+
+        .app-eyebrow {
+            font-size: 10px;
+            margin-bottom: 8px;
+        }
+
+        .app-title {
+            font-size: 1.62rem;
+            margin-bottom: 8px;
+        }
+
+        .app-subtitle {
+            font-size: .9rem;
+            line-height: 1.65;
+        }
+
+        .hero-badges {
+            justify-content: flex-start;
+            padding: 12px 0 0;
+        }
+
+        .control-card {
+            padding: 18px 16px 16px;
+            border-radius: 16px;
+        }
+
+        .field-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+        }
+
+        .field-full {
+            grid-column: auto;
+        }
+
+        .card-section + .card-section {
+            margin-top: 18px;
+            padding-top: 18px;
+        }
+
+        .preview-toolbar {
+            flex-wrap: wrap;
+            padding: 10px 12px;
+        }
+
+        .preview-actions {
+            width: 100%;
+        }
+
+            .preview-actions .btn {
+                flex: 1 1 0;
+            }
+
+        .preview-stats {
+            display: none;
+        }
+
+        .retained-hint {
+            display: none;
+        }
+
+        .sheet-stage {
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        .sheet-stage .sheet-paper {
+            padding-left: clamp(14px, 4.5vw, 28px);
+            padding-right: clamp(14px, 4.5vw, 28px);
+        }
+    }
+
+    @@media print {
+        .workspace {
+            display: block;
+            max-width: none;
+        }
+
+        .app-page {
+            padding: 0;
+            max-width: none;
+        }
+
+        .sheet-stage {
+            overflow: visible;
+            padding: 0;
+        }
+
+        .sheet-stage .sheet-paper {
+            max-width: none;
+        }
+    }
+
     @@media print {
         .no-print, header, footer, nav {
             display: none !important;
@@ -277,222 +1061,275 @@
     <script>document.documentElement.classList.add('night-mode');</script>
 }
 
-<div class="container py-4 sheet-container" style="--sheet-width:@(Model.SheetWidth)px;--sheet-container-width:@(Math.Max(760, Model.SheetWidth) + 24)px;">
-    <div class="no-print mb-4 edit-panel">
-        <h3 class="mb-3">Sky Studio 转垂直对齐简谱</h3>
-        <form method="post" enctype="multipart/form-data" class="card p-3 shadow-sm">
-            <div class="row g-3 mb-3">
-                <div class="col-md-8">
-                    <label class="form-label fw-bold">上传乐谱文件（.txt / .json）</label>
-                    <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
-                    <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
-                        <button type="button" id="clearScoreFileBtn" class="btn btn-link btn-sm p-0" onclick="document.getElementById('ScoreFile').value='';">取消已选文件</button>
-                        <span id="scoreFileReadStatus" class="form-text m-0"></span>
-                        @if (!string.IsNullOrEmpty(Model.RetainedScoreName))
-                        {
-                            <span class="form-text m-0">已保留乐谱：@Model.RetainedScoreName（改设置后直接再点“生成谱面”即可，无需重传）</span>
-                            <button type="submit" asp-page-handler="ClearScore" class="btn btn-link btn-sm p-0">清除已保留乐谱</button>
-                        }
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="KeySignatureText" class="form-label fw-bold">调号标注</label>
-                    <input asp-for="KeySignatureText" class="form-control" />
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-3">
-                    <label asp-for="TimeSignature" class="form-label fw-bold">拍号</label>
-                    <select id="timeSignature" asp-for="TimeSignature" class="form-select">
-                        <option value="2/4">2/4（二四拍）</option>
-                        <option value="3/4">3/4（三四拍）</option>
-                        <option value="4/4">4/4（四四拍）</option>
-                        <option value="8/8">8/8（八八拍）</option>
-                        <option value="8/4">8/4（八四拍）</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex align-items-end">
-                    <div class="form-check mb-2">
-                        <input asp-for="NightMode" class="form-check-input" />
-                        <label asp-for="NightMode" class="form-check-label fw-bold">夜间模式</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-3">
-                    <label asp-for="MeasuresPerLine" class="form-label fw-bold">每行小节数</label>
-                    <input asp-for="MeasuresPerLine" type="number" min="1" max="8" class="form-control" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="SheetWidth" class="form-label fw-bold">谱面宽度 (px)</label>
-                    <input asp-for="SheetWidth" type="number" min="320" max="3000" step="10" class="form-control" />
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-6">
-                    <label asp-for="ScoreTitleOverride" class="form-label fw-bold">谱子名字</label>
-                    <input asp-for="ScoreTitleOverride" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Title : "留空 = 用乐谱自带名字")" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="BpmOverride" class="form-label fw-bold">谱子速度 (BPM)</label>
-                    <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.1" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-3">
-                    <label asp-for="MelodyColor" class="form-label fw-bold">主旋律颜色</label>
-                    <input asp-for="MelodyColor" type="color" class="form-control form-control-color" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="ChordColor" class="form-label fw-bold">和弦颜色</label>
-                    <input asp-for="ChordColor" type="color" class="form-control form-control-color" />
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="BackgroundImage" class="form-label fw-bold">背景图片（可选，≤5MB）</label>
-                    <input asp-for="BackgroundImage" type="file" accept="image/*" class="form-control" />
-                    <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
-                        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.getElementById('BackgroundImage').value='';">取消已选背景图</button>
-                        @if (Model.HasRetainedBackground)
-                        {
-                            <span class="form-text m-0">已保留背景图。</span>
-                            <button type="submit" asp-page-handler="ClearBackground" class="btn btn-link btn-sm p-0">清除已保留背景图</button>
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                    <label asp-for="BackgroundOpacity" class="form-label fw-bold">背景图透明度 (%)</label>
-                    <div class="d-flex align-items-center gap-2">
-                        <input id="backgroundOpacity" asp-for="BackgroundOpacity" type="range" min="0" max="100" step="1" class="form-range" />
-                        <span id="backgroundOpacityValue" class="form-text m-0">@Model.BackgroundOpacity%</span>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="BackgroundBlur" class="form-label fw-bold">背景图模糊 (px)</label>
-                    <div class="d-flex align-items-center gap-2">
-                        <input id="backgroundBlur" asp-for="BackgroundBlur" type="range" min="0" max="20" step="1" class="form-range" />
-                        <span id="backgroundBlurValue" class="form-text m-0">@Model.BackgroundBlur</span>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="BackgroundFit" class="form-label fw-bold">背景图适配</label>
-                    <select asp-for="BackgroundFit" class="form-select">
-                        <option value="contain">完整显示（contain）</option>
-                        <option value="repeat">重复平铺（repeat，按完整显示大小）</option>
-                        <option value="width">横向填充（宽度撑满）</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                    <label asp-for="BackgroundOffsetX" class="form-label fw-bold">背景图水平位置 (px)</label>
-                    <div class="d-flex align-items-center gap-2">
-                        <input id="backgroundOffsetX" asp-for="BackgroundOffsetX" type="range" min="-300" max="300" step="1" class="form-range" />
-                        <span id="backgroundOffsetXValue" class="form-text m-0">@(Model.BackgroundOffsetX)px</span>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="BackgroundOffsetY" class="form-label fw-bold">背景图垂直位置 (px)</label>
-                    <div class="d-flex align-items-center gap-2">
-                        <input id="backgroundOffsetY" asp-for="BackgroundOffsetY" type="range" min="-300" max="300" step="1" class="form-range" />
-                        <span id="backgroundOffsetYValue" class="form-text m-0">@(Model.BackgroundOffsetY)px</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label fw-bold">或直接粘贴 JSON / ABC1/5 文本</label>
-                <textarea asp-for="RawJsonInput" rows="4" class="form-control font-monospace"></textarea>
-            </div>
-
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary">生成谱面</button>
-                @if (Model.Sheet != null)
-                {
-                    <button type="button" class="btn btn-success" id="exportJpegBtn">导出 JPEG</button>
-                    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">打印</button>
-                }
-            </div>
-        </form>
-    </div>
-
-    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
-    {
-        <div class="alert alert-danger no-print edit-panel">@Model.ErrorMessage</div>
-    }
-
-    @if (Model.Sheet != null)
-    {
-        <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
-            <div class="sheet-title">@Model.Sheet.Title</div>
-            <div class="sheet-meta">
-                <span>@Model.KeySignatureText</span>
-                <span>@Model.TimeSignature</span>
-                @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
-                {
-                    <span>制谱：@Model.Sheet.TranscribedBy</span>
-                }
-                else if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
-                {
-                    <span>作者：@Model.Sheet.Author</span>
-                }
-            </div>
-
-            <div class="sheet-flow">
-                @foreach (var row in Model.MeasureRows)
-                {
-                    <div class="measure-row">
-                        @foreach (var measure in row)
-                        {
-                            var slotMap = measure.Columns
-                                .GroupBy(c => c.Slot)
-                                .ToDictionary(g => g.Key, g => g.ToList());
-
-                            <div class="measure-box">
-                                @if (measure.Index > 0)
-                                {
-                                    <div class="measure-number" aria-hidden="true">@measure.Index</div>
-                                }
-                                @for (int slot = 0; slot < Model.Sheet.SlotsPerMeasure; slot++)
-                                {
-                                    slotMap.TryGetValue(slot, out var cols);
-                                    int colCount = cols?.Count ?? 0;
-                                    bool tripleHead = cols != null && colCount == 2 && cols.All(c => c.ThirtySecondGroupSize == 3);
-                                    bool tripleTail = cols != null && colCount == 1 && cols[0].ThirtySecondGroupSize == 3;
-                                    <div class="beat-cell @(cols == null ? "is-rest" : "") @(colCount > 1 ? "has-cluster" : "") @(tripleHead ? "triple-head" : "") @(tripleTail ? "triple-tail" : "")">
-                                        @if (cols != null)
-                                        {
-                                            <div class="slot-notes">
-                                                @foreach (var col in cols)
-                                                {
-                                                    <div class="note-col @(col.IsThirtySecond ? "is-32" : "")">
-                                                        <div class="melody-note jp-note @col.Melody.DotClass">@col.Melody.Pitch</div>
-                                                        @foreach (var acc in col.Accompaniment)
-                                                        {
-                                                            <div class="acc-note jp-note @acc.DotClass">@acc.Pitch</div>
-                                                        }
-                                                    </div>
-                                                }
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
-            </div>
+<div class="app-page" style="--sheet-width:@(Model.SheetWidth)px;">
+    <section class="app-hero no-print">
+        <div>
+            <div class="app-eyebrow">SKY STUDIO <span>→</span> JIANPU</div>
+            <h1 class="app-title">把乐谱，排成一张干净的简谱。</h1>
+            <p class="app-subtitle">导入 Sky Studio 文件，调整排版与配色，一键导出可分享的长图。</p>
         </div>
-    }
-</div>
+        <div class="hero-badges" aria-hidden="true">
+            <span>15 键映射</span>
+            <span>32 分音符</span>
+            <span>JPEG 导出</span>
+        </div>
+    </section>
 
+    <div class="workspace @(hasPreviewArea ? "has-preview" : "is-empty")">
+        <section class="no-print edit-panel" aria-label="排版设置">
+            <form method="post" enctype="multipart/form-data" class="control-card">
+                <div class="card-section">
+                    <div class="section-head">
+                        <span class="section-index">01</span>
+                        <h2 class="section-title">输入乐谱</h2>
+                    </div>
+
+                    <div class="field-grid">
+                        <div class="field field-full">
+                            <label asp-for="ScoreFile" class="form-label">上传乐谱文件 <span class="label-hint">.txt / .json</span></label>
+                            <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="file-actions">
+                        <button type="button" id="clearScoreFileBtn" class="text-button" onclick="document.getElementById('ScoreFile').value='';">取消已选文件</button>
+                        <span id="scoreFileReadStatus" class="form-text m-0"></span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.RetainedScoreName))
+                    {
+                        <div class="retained-note">
+                            <div class="retained-text">
+                                <span class="retained-dot" aria-hidden="true"></span>
+                                <span>已保留 <strong>@retainedDisplayName</strong><span class="retained-hint">修改设置后可直接重新生成</span></span>
+                            </div>
+                            <button type="submit" asp-page-handler="ClearScore" class="text-button">清除</button>
+                        </div>
+                    }
+
+                    <details class="app-details paste-details" open="@(!string.IsNullOrEmpty(Model.RawJsonInput) && !string.IsNullOrEmpty(Model.ErrorMessage))">
+                        <summary>
+                            <span>或直接粘贴 JSON / ABC1/5 文本</span>
+                            <span class="summary-chevron" aria-hidden="true"></span>
+                        </summary>
+                        <div class="details-body">
+                            <textarea asp-for="RawJsonInput" rows="5" class="form-control font-monospace" placeholder="在这里粘贴 Sky Studio JSON、加密 JSON 或 ABC1/5 文本"></textarea>
+                        </div>
+                    </details>
+                </div>
+
+                <div class="card-section">
+                    <div class="section-head">
+                        <span class="section-index">02</span>
+                        <h2 class="section-title">基础排版</h2>
+                    </div>
+
+                    <div class="field-grid">
+                        <div class="field">
+                            <label asp-for="TimeSignature" class="form-label">拍号</label>
+                            <select id="timeSignature" asp-for="TimeSignature" class="form-select">
+                                <option value="2/4">2/4（二四拍）</option>
+                                <option value="3/4">3/4（三四拍）</option>
+                                <option value="4/4">4/4（四四拍）</option>
+                                <option value="8/8">8/8（八八拍）</option>
+                                <option value="8/4">8/4（八四拍）</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label asp-for="MeasuresPerLine" class="form-label">每行小节数</label>
+                            <input asp-for="MeasuresPerLine" type="number" min="1" max="8" class="form-control" />
+                        </div>
+                        <div class="field">
+                            <label asp-for="SheetWidth" class="form-label">谱面宽度 <span class="label-hint">px</span></label>
+                            <input asp-for="SheetWidth" type="number" min="320" max="3000" step="10" class="form-control" />
+                        </div>
+                        <div class="field">
+                            <label asp-for="KeySignatureText" class="form-label">调号标注</label>
+                            <input asp-for="KeySignatureText" class="form-control" />
+                        </div>
+                        <div class="field field-full">
+                            <label asp-for="ScoreTitleOverride" class="form-label">谱子名字</label>
+                            <input asp-for="ScoreTitleOverride" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Title : "留空 = 用乐谱自带名字")" />
+                        </div>
+                        <div class="field">
+                            <label asp-for="BpmOverride" class="form-label">谱子速度 <span class="label-hint">BPM</span></label>
+                            <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.1" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
+                        </div>
+                        <div class="field field-toggle">
+                            <span class="form-label">显示</span>
+                            <div class="form-check form-switch night-switch">
+                                <input asp-for="NightMode" class="form-check-input" role="switch" />
+                                <label asp-for="NightMode" class="form-check-label">夜间模式</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <details class="card-section appearance-details" open="@(appearanceOpen ? "open" : null)">
+                    <summary class="section-head">
+                        <span class="section-index">03</span>
+                        <h2 class="section-title">颜色与背景</h2>
+                        <span class="section-hint">可选</span>
+                        <span class="summary-chevron" aria-hidden="true"></span>
+                    </summary>
+
+                    <div class="details-body">
+                        <div class="field-grid">
+                            <div class="field">
+                                <label asp-for="MelodyColor" class="form-label">主旋律颜色</label>
+                                <input asp-for="MelodyColor" type="color" class="form-control form-control-color" />
+                            </div>
+                            <div class="field">
+                                <label asp-for="ChordColor" class="form-label">和弦颜色</label>
+                                <input asp-for="ChordColor" type="color" class="form-control form-control-color" />
+                            </div>
+                            <div class="field field-full">
+                                <label asp-for="BackgroundImage" class="form-label">背景图片 <span class="label-hint">可选，≤ 5MB</span></label>
+                                <input asp-for="BackgroundImage" type="file" accept="image/*" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="file-actions">
+                            <button type="button" class="text-button" onclick="document.getElementById('BackgroundImage').value='';">取消已选背景图</button>
+                            @if (Model.HasRetainedBackground)
+                            {
+                                <span class="form-text m-0">已保留背景图。</span>
+                                <button type="submit" asp-page-handler="ClearBackground" class="text-button">清除已保留背景图</button>
+                            }
+                        </div>
+
+                        <div class="subhead">位置与质感</div>
+                        <div class="field-grid">
+                            <div class="field">
+                                <label asp-for="BackgroundOpacity" class="form-label">背景图透明度 <span class="label-hint">%</span></label>
+                                <div class="range-row">
+                                    <input id="backgroundOpacity" asp-for="BackgroundOpacity" type="range" min="0" max="100" step="1" class="form-range" />
+                                    <span id="backgroundOpacityValue" class="range-value">@Model.BackgroundOpacity%</span>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label asp-for="BackgroundBlur" class="form-label">背景图模糊 <span class="label-hint">px</span></label>
+                                <div class="range-row">
+                                    <input id="backgroundBlur" asp-for="BackgroundBlur" type="range" min="0" max="20" step="1" class="form-range" />
+                                    <span id="backgroundBlurValue" class="range-value">@Model.BackgroundBlur</span>
+                                </div>
+                            </div>
+                            <div class="field field-full">
+                                <label asp-for="BackgroundFit" class="form-label">背景图适配</label>
+                                <select asp-for="BackgroundFit" class="form-select">
+                                    <option value="contain">完整显示（contain）</option>
+                                    <option value="repeat">重复平铺（repeat，按完整显示大小）</option>
+                                    <option value="width">横向填充（宽度撑满）</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label asp-for="BackgroundOffsetX" class="form-label">水平位置 <span class="label-hint">px</span></label>
+                                <div class="range-row">
+                                    <input id="backgroundOffsetX" asp-for="BackgroundOffsetX" type="range" min="-300" max="300" step="1" class="form-range" />
+                                    <span id="backgroundOffsetXValue" class="range-value">@(Model.BackgroundOffsetX)px</span>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label asp-for="BackgroundOffsetY" class="form-label">垂直位置 <span class="label-hint">px</span></label>
+                                <div class="range-row">
+                                    <input id="backgroundOffsetY" asp-for="BackgroundOffsetY" type="range" min="-300" max="300" step="1" class="form-range" />
+                                    <span id="backgroundOffsetYValue" class="range-value">@(Model.BackgroundOffsetY)px</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="form-footer">
+                    <button type="submit" class="btn btn-primary btn-generate">生成谱面 <span aria-hidden="true">→</span></button>
+                    <p class="privacy-note">文件仅在服务器内存中处理 · <a asp-page="/Privacy">隐私说明</a></p>
+                </div>
+            </form>
+        </section>
+
+        <section class="preview-pane" aria-label="谱面预览">
+            @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+            {
+                <div class="alert alert-danger app-alert no-print" role="alert">@Model.ErrorMessage</div>
+            }
+
+            @if (Model.Sheet != null)
+            {
+                <div class="preview-toolbar no-print">
+                    <div class="preview-label">
+                        <span class="preview-dot" aria-hidden="true"></span>
+                        <span>谱面预览</span>
+                        <span class="preview-stats">@Model.Sheet.Measures.Count 小节 · @Model.MeasureRows.Count 行 · @Model.Sheet.Bpm.ToString("0.##") BPM</span>
+                    </div>
+                    <div class="preview-actions">
+                        <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
+                        <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
+                    </div>
+                </div>
+
+                <div class="sheet-stage">
+                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
+                        <div class="sheet-title">@Model.Sheet.Title</div>
+                        <div class="sheet-meta">
+                            <span>@Model.KeySignatureText</span>
+                            <span>@Model.TimeSignature</span>
+                            @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
+                            {
+                                <span>制谱：@Model.Sheet.TranscribedBy</span>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
+                            {
+                                <span>作者：@Model.Sheet.Author</span>
+                            }
+                        </div>
+
+                        <div class="sheet-flow">
+                            @foreach (var row in Model.MeasureRows)
+                            {
+                                <div class="measure-row">
+                                    @foreach (var measure in row)
+                                    {
+                                        var slotMap = measure.Columns
+                                            .GroupBy(c => c.Slot)
+                                            .ToDictionary(g => g.Key, g => g.ToList());
+
+                                        <div class="measure-box">
+                                            @if (measure.Index > 0)
+                                            {
+                                                <div class="measure-number" aria-hidden="true">@measure.Index</div>
+                                            }
+                                            @for (int slot = 0; slot < Model.Sheet.SlotsPerMeasure; slot++)
+                                            {
+                                                slotMap.TryGetValue(slot, out var cols);
+                                                int colCount = cols?.Count ?? 0;
+                                                bool tripleHead = cols != null && colCount == 2 && cols.All(c => c.ThirtySecondGroupSize == 3);
+                                                bool tripleTail = cols != null && colCount == 1 && cols[0].ThirtySecondGroupSize == 3;
+                                                <div class="beat-cell @(cols == null ? "is-rest" : "") @(colCount > 1 ? "has-cluster" : "") @(tripleHead ? "triple-head" : "") @(tripleTail ? "triple-tail" : "")">
+                                                    @if (cols != null)
+                                                    {
+                                                        <div class="slot-notes">
+                                                            @foreach (var col in cols)
+                                                            {
+                                                                <div class="note-col @(col.IsThirtySecond ? "is-32" : "")">
+                                                                    <div class="melody-note jp-note @col.Melody.DotClass">@col.Melody.Pitch</div>
+                                                                    @foreach (var acc in col.Accompaniment)
+                                                                    {
+                                                                        <div class="acc-note jp-note @acc.DotClass">@acc.Pitch</div>
+                                                                    }
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+</div>
 @section Scripts {
     <script>
         // 导出 JPEG：用浏览器原生的 SVG foreignObject 渲染整张谱面。
