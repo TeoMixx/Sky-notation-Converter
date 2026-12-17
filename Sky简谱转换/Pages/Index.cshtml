@@ -26,7 +26,7 @@
         max-width: 100%;
         margin-left: auto;
         margin-right: auto;
-        padding: 28px 28px;
+        padding: 38px 28px;
         border: 1px solid #e5e7eb;
         border-radius: 6px;
         font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
@@ -90,10 +90,26 @@
         display: flex;
         flex: 1 1 0;
         min-width: 0;
+        position: relative;
         align-items: stretch;
         border-right: 1.5px solid var(--bar-color);
         /* 右侧多留一点空，最后一个音符（尤其 32 分音符）不会贴住小节线 */
         padding: 0 8px 0 2px;
+    }
+
+    /* 小节号码：标在每小节左侧小节线的正上方 */
+    .measure-number {
+        position: absolute;
+        left: 0;
+        top: -17px;
+        transform: translateX(-50%);
+        font-size: 12px;
+        line-height: 1;
+        font-weight: 600;
+        color: var(--meta-color);
+        white-space: nowrap;
+        pointer-events: none;
+        user-select: none;
     }
 
         .measure-box:first-child {
@@ -270,7 +286,8 @@
                     <label class="form-label fw-bold">上传乐谱文件（.txt / .json）</label>
                     <input asp-for="ScoreFile" type="file" accept=".txt,.json,text/plain,application/json" class="form-control" />
                     <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
-                        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.getElementById('ScoreFile').value='';">取消已选文件</button>
+                        <button type="button" id="clearScoreFileBtn" class="btn btn-link btn-sm p-0" onclick="document.getElementById('ScoreFile').value='';">取消已选文件</button>
+                        <span id="scoreFileReadStatus" class="form-text m-0"></span>
                         @if (!string.IsNullOrEmpty(Model.RetainedScoreName))
                         {
                             <span class="form-text m-0">已保留乐谱：@Model.RetainedScoreName（改设置后直接再点“生成谱面”即可，无需重传）</span>
@@ -373,6 +390,23 @@
                 </div>
             </div>
 
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="BackgroundOffsetX" class="form-label fw-bold">背景图水平位置 (px)</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="backgroundOffsetX" asp-for="BackgroundOffsetX" type="range" min="-300" max="300" step="1" class="form-range" />
+                        <span id="backgroundOffsetXValue" class="form-text m-0">@(Model.BackgroundOffsetX)px</span>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="BackgroundOffsetY" class="form-label fw-bold">背景图垂直位置 (px)</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input id="backgroundOffsetY" asp-for="BackgroundOffsetY" type="range" min="-300" max="300" step="1" class="form-range" />
+                        <span id="backgroundOffsetYValue" class="form-text m-0">@(Model.BackgroundOffsetY)px</span>
+                    </div>
+                </div>
+            </div>
+
             <div class="mb-3">
                 <label class="form-label fw-bold">或直接粘贴 JSON / ABC1/5 文本</label>
                 <textarea asp-for="RawJsonInput" rows="4" class="form-control font-monospace"></textarea>
@@ -422,6 +456,10 @@
                                 .ToDictionary(g => g.Key, g => g.ToList());
 
                             <div class="measure-box">
+                                @if (measure.Index > 0)
+                                {
+                                    <div class="measure-number" aria-hidden="true">@measure.Index</div>
+                                }
                                 @for (int slot = 0; slot < Model.Sheet.SlotsPerMeasure; slot++)
                                 {
                                     slotMap.TryGetValue(slot, out var cols);
@@ -456,52 +494,77 @@
 </div>
 
 @section Scripts {
-    <script src="~/lib/html2canvas/html2canvas.min.js"></script>
     <script>
-        // 导出 JPEG：把当前谱面区域渲染到 canvas，再下载 .jpeg 文件
+        // 导出 JPEG：用浏览器原生的 SVG foreignObject 渲染整张谱面。
+        // 比逐元素模拟渲染的 html2canvas 快很多，长谱面也能正常导出。
         (function () {
             var btn = document.getElementById('exportJpegBtn');
             var paper = document.querySelector('.sheet-paper');
             if (!btn || !paper) return;
 
-            btn.addEventListener('click', function () {
-                if (btn.disabled) return;
-                if (typeof html2canvas === 'undefined') {
-                    alert('导出失败：导出脚本没有加载成功，请刷新页面后再试。');
-                    return;
+            function renderJpeg() {
+                var exportWidth = parseFloat(paper.getAttribute('data-export-width')) || 700;
+                var rect = paper.getBoundingClientRect();
+                var width = rect.width;
+                var height = rect.height;
+                var targetHeight = Math.max(1, Math.round(height * exportWidth / width));
+
+                // 收集页面全部 CSS（包括 Bootstrap 和页面 <style>），放进 SVG 内部。
+                var css = '';
+                for (var i = 0; i < document.styleSheets.length; i++) {
+                    try {
+                        var rules = document.styleSheets[i].cssRules;
+                        for (var j = 0; j < rules.length; j++) css += rules[j].cssText + '\n';
+                    } catch (e) { /* 跳过跨域样式表 */ }
                 }
 
+                // 谱面内容只复制 .sheet-paper，不包含编辑表单和按钮。
+                var clone = paper.cloneNode(true);
+                clone.style.width = width + 'px';
+                clone.style.maxWidth = 'none';
+                clone.style.margin = '0';
+                var xml = new XMLSerializer().serializeToString(clone);
+
+                var svg =
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="' + exportWidth + '" height="' + targetHeight +
+                    '" viewBox="0 0 ' + width + ' ' + height + '">' +
+                    '<foreignObject x="0" y="0" width="100%" height="100%">' +
+                    '<div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA[' + css + ']]></style>' + xml + '</div>' +
+                    '</foreignObject></svg>';
+
+                return new Promise(function (resolve, reject) {
+                    var img = new Image();
+                    img.onload = function () {
+                        try {
+                            var canvas = document.createElement('canvas');
+                            canvas.width = exportWidth;
+                            canvas.height = targetHeight;
+                            var ctx = canvas.getContext('2d');
+                            ctx.fillStyle = getComputedStyle(paper).backgroundColor || '#ffffff';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            // JPEG 是有损格式，用最高质量减少文字边缘的压缩痕迹。
+                            resolve(canvas.toDataURL('image/jpeg', 1.0));
+                        } catch (e) { reject(e); }
+                    };
+                    img.onerror = function () { reject(new Error('SVG 图像渲染失败')); };
+                    // 用 data URL（不用 Blob URL），否则 Chrome 会把 canvas 标成 Tainted，无法导出。
+                    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+                });
+            }
+
+            btn.addEventListener('click', function () {
+                if (btn.disabled) return;
                 var oldText = btn.textContent;
                 btn.disabled = true;
                 btn.textContent = '正在导出…';
 
-                var exportWidth = parseFloat(paper.getAttribute('data-export-width')) || 700;
-                var rect = paper.getBoundingClientRect();
-                var targetHeight = Math.round(rect.height * exportWidth / Math.max(1, rect.width));
-                // 先以 2 倍分辨率渲染，再缩回目标宽度做高质量降采样，文字边缘更清晰。
-                // 过大的导出尺寸不再超采样，避免 canvas 过大导致浏览器卡顿或失败。
-                var oversample = (exportWidth <= 1200 && targetHeight <= 7000) ? 2 : 1;
-                html2canvas(paper, {
-                    backgroundColor: getComputedStyle(paper).backgroundColor || '#ffffff',
-                    // 导出的 JPEG 宽度与“谱面宽度 (px)”设置一致（窄屏时也按设置输出）
-                    scale: (exportWidth / Math.max(1, rect.width)) * oversample,
-                    useCORS: true,
-                    logging: false
-                }).then(function (canvas) {
-                    var finalCanvas = document.createElement('canvas');
-                    finalCanvas.width = exportWidth;
-                    finalCanvas.height = Math.round(canvas.height * exportWidth / canvas.width);
-                    var ctx = finalCanvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
-                    ctx.drawImage(canvas, 0, 0, finalCanvas.width, finalCanvas.height);
-
+                renderJpeg().then(function (dataUrl) {
                     var title = (document.querySelector('.sheet-title') || {}).textContent || '简谱';
                     title = title.trim().replace(/[\\/:*?"<>|]+/g, '_') || '简谱';
                     var link = document.createElement('a');
                     link.download = title + '.jpeg';
-                    // JPEG 是有损格式，用最高质量减少文字边缘的压缩痕迹。
-                    link.href = finalCanvas.toDataURL('image/jpeg', 1.0);
+                    link.href = dataUrl;
                     document.body.appendChild(link);
                     link.click();
                     link.remove();
@@ -546,35 +609,46 @@
             var fit = document.getElementById('BackgroundFit');
             var opacityValue = document.getElementById('backgroundOpacityValue');
             var blurValue = document.getElementById('backgroundBlurValue');
+            var offsetX = document.getElementById('backgroundOffsetX');
+            var offsetY = document.getElementById('backgroundOffsetY');
+            var offsetXValue = document.getElementById('backgroundOffsetXValue');
+            var offsetYValue = document.getElementById('backgroundOffsetYValue');
             var paper = document.querySelector('.sheet-paper');
 
             function updateBackground() {
                 if (opacity && opacityValue) opacityValue.textContent = opacity.value + '%';
                 if (blur && blurValue) blurValue.textContent = blur.value;
+                if (offsetX && offsetXValue) offsetXValue.textContent = offsetX.value + 'px';
+                if (offsetY && offsetYValue) offsetYValue.textContent = offsetY.value + 'px';
                 if (!paper) return;
 
                 if (opacity) paper.style.setProperty('--bg-opacity', (opacity.value / 100).toString());
                 if (blur) paper.style.setProperty('--bg-blur', blur.value + 'px');
                 if (fit) {
+                    var bx = offsetX ? parseInt(offsetX.value, 10) || 0 : 0;
+                    var by = offsetY ? parseInt(offsetY.value, 10) || 0 : 0;
                     if (fit.value === 'repeat') {
                         paper.style.setProperty('--bg-size', 'contain');
                         paper.style.setProperty('--bg-repeat', 'repeat');
-                        paper.style.setProperty('--bg-position', 'center');
                     } else if (fit.value === 'width') {
                         paper.style.setProperty('--bg-size', '100% auto');
                         paper.style.setProperty('--bg-repeat', 'no-repeat');
-                        paper.style.setProperty('--bg-position', 'center top');
                     } else {
                         paper.style.setProperty('--bg-size', fit.value);
                         paper.style.setProperty('--bg-repeat', 'no-repeat');
-                        paper.style.setProperty('--bg-position', 'center');
                     }
+                    var yBase = fit.value === 'width' ? '0%' : '50%';
+                    var xPos = bx === 0 ? '50%' : (bx > 0 ? 'calc(50% + ' + bx + 'px)' : 'calc(50% - ' + (-bx) + 'px)');
+                    var yPos = by === 0 ? yBase : (by > 0 ? 'calc(' + yBase + ' + ' + by + 'px)' : 'calc(' + yBase + ' - ' + (-by) + 'px)');
+                    paper.style.setProperty('--bg-position', xPos + ' ' + yPos);
                 }
             }
 
             if (opacity) opacity.addEventListener('input', updateBackground);
             if (blur) blur.addEventListener('input', updateBackground);
             if (fit) fit.addEventListener('change', updateBackground);
+            if (offsetX) offsetX.addEventListener('input', updateBackground);
+            if (offsetY) offsetY.addEventListener('input', updateBackground);
 
             // 选择新背景图后先在当前谱面上即时预览（点“生成谱面”后才会保存/复用）
             var bgFile = document.getElementById('BackgroundImage');
@@ -587,6 +661,67 @@
                         paper.style.setProperty('--bg-image', "url('" + e.target.result + "')");
                     };
                     reader.readAsDataURL(f);
+                });
+            }
+        })();
+
+        // 平板/手机兼容：选完文件后立即用 FileReader 把内容读进“粘贴 JSON”文本框，
+        // 再把文件输入从提交内容里移除。这样点击“生成谱面”时不再依赖浏览器对
+        // Android 文件选择器临时 URI 的访问权限，避免“无法访问文件”的报错。
+        (function () {
+            var fileInput = document.getElementById('ScoreFile');
+            var raw = document.getElementById('RawJsonInput');
+            var status = document.getElementById('scoreFileReadStatus');
+            var clearBtn = document.getElementById('clearScoreFileBtn');
+            if (!fileInput || !raw) return;
+
+            function setStatus(msg) { if (status) status.textContent = msg || ''; }
+
+            fileInput.addEventListener('change', function () {
+                var f = fileInput.files && fileInput.files[0];
+                if (!f) return;
+                setStatus('正在读取文件内容…');
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        var bytes = new Uint8Array(e.target.result);
+                        var text;
+                        if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE)
+                            text = new TextDecoder('utf-16le').decode(bytes);
+                        else if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF)
+                            text = new TextDecoder('utf-16be').decode(bytes);
+                        else
+                            text = new TextDecoder('utf-8').decode(bytes);
+                        text = text.replace(/^\uFEFF/, '');
+                        raw.value = text;
+                        raw.dataset.autofilled = '1';
+                        // 不再通过 multipart 提交原始 File（平板上它可能已经失去访问权限）。
+                        fileInput.removeAttribute('name');
+                        // ABC1/5 内部没有歌名；用文件名作为标题。
+                        if (text.replace(/^\s+/, '').indexOf('<DontCopyThisLine>') === 0) {
+                            var titleInput = document.getElementById('ScoreTitleOverride');
+                            if (titleInput && !titleInput.value.trim())
+                                titleInput.value = f.name.replace(/\.[^.]+$/, '');
+                        }
+                        setStatus('已读取 ' + f.name + ' 到文本框，可以点“生成谱面”了。');
+                    } catch (err) {
+                        setStatus('读取文件失败：' + (err && err.message ? err.message : err));
+                    }
+                };
+                reader.onerror = function () {
+                    setStatus('读取文件失败：请把文件先保存到平板的“下载”文件夹后重新选择。');
+                };
+                reader.readAsArrayBuffer(f);
+            });
+
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    if (raw.dataset.autofilled === '1') {
+                        raw.value = '';
+                        delete raw.dataset.autofilled;
+                    }
+                    fileInput.setAttribute('name', 'ScoreFile');
+                    setStatus('');
                 });
             }
         })();

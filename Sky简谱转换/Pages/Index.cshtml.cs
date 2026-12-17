@@ -72,6 +72,13 @@ public class IndexModel : PageModel
     [BindProperty]
     public string BackgroundFit { get; set; } = "contain";
 
+    /// <summary>背景图位置：水平/垂直偏移（px），0 = 原来的位置。主要用于调整 repeat 的平铺起点。</summary>
+    [BindProperty]
+    public int BackgroundOffsetX { get; set; } = 0;
+
+    [BindProperty]
+    public int BackgroundOffsetY { get; set; } = 0;
+
     public ParsedScoreSheet? Sheet { get; set; }
     public List<List<ScoreMeasure>> MeasureRows { get; set; } = new();
     public string? ErrorMessage { get; set; }
@@ -112,6 +119,8 @@ public class IndexModel : PageModel
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
         BackgroundBlur = Math.Clamp(BackgroundBlur, 0, 20);
         BackgroundFit = BackgroundFit is "contain" or "repeat" or "width" ? BackgroundFit : "contain";
+        BackgroundOffsetX = Math.Clamp(BackgroundOffsetX, -300, 300);
+        BackgroundOffsetY = Math.Clamp(BackgroundOffsetY, -300, 300);
 
         // 把规范化后的值同步给 ModelState，避免回显时仍显示用户提交的越界值。
         ModelState.SetModelValue(nameof(TimeSignature), TimeSignature, TimeSignature);
@@ -256,20 +265,27 @@ public class IndexModel : PageModel
                     // 先按 contain 把整张图完整显示，再以同样大小反复平铺填满谱面。
                     sb.Append("--bg-size:contain;");
                     sb.Append("--bg-repeat:repeat;");
-                    sb.Append("--bg-position:center;");
                     break;
                 case "width":
                     // 横向填充：宽度撑满谱面，高度按比例，从顶部开始显示。
                     sb.Append("--bg-size:100% auto;");
                     sb.Append("--bg-repeat:no-repeat;");
-                    sb.Append("--bg-position:center top;");
                     break;
                 default:
                     sb.Append("--bg-size:").Append(BackgroundFit).Append(';');
                     sb.Append("--bg-repeat:no-repeat;");
-                    sb.Append("--bg-position:center;");
                     break;
             }
+
+            // 背景图位置：默认居中（width 模式默认顶部居中），再加上用户设置的横/纵偏移。
+            string xPos = BackgroundOffsetX == 0
+                ? "50%"
+                : BackgroundOffsetX > 0 ? $"calc(50% + {BackgroundOffsetX}px)" : $"calc(50% - {-BackgroundOffsetX}px)";
+            string yBase = BackgroundFit == "width" ? "0%" : "50%";
+            string yPos = BackgroundOffsetY == 0
+                ? yBase
+                : BackgroundOffsetY > 0 ? $"calc({yBase} + {BackgroundOffsetY}px)" : $"calc({yBase} - {-BackgroundOffsetY}px)";
+            sb.Append("--bg-position:").Append(xPos).Append(' ').Append(yPos).Append(';');
         }
 
         // 主旋律 / 和弦颜色：只在用户自定义了颜色时才写内联变量，否则用夜间模式的默认配色。

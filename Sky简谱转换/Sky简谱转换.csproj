@@ -4,6 +4,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 关闭 .NET SDK 11 注入的 Hot Reload BrowserTools（它在 Chrome 中会连本地调试 WebSocket）。
+         本应用不需要热重载；关闭后页面不再加载该调试脚本，也避免它拖慢长谱面。 -->
+    <EnableHotReloadInRuntimeConfigDevFile>false</EnableHotReloadInRuntimeConfigDevFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 把一键启动脚本一起复制到发布/输出目录，朋友双击 run.bat 即可运行 -->
+    <None Include="run.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

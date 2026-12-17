@@ -1,8 +1,54 @@
-﻿@page
+@page
 @model PrivacyModel
 @{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "隐私说明";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<article class="privacy-doc">
+    <h1>隐私说明</h1>
+    <p class="privacy-updated">最后更新：2026-12-17</p>
+
+    <p>
+        Sky简谱转换是一个把 Sky Studio 乐谱转换为简谱长图的小工具。本说明说明本站会处理哪些数据，以及这些数据如何被使用。
+    </p>
+
+    <h2>本站会处理的数据</h2>
+    <ul>
+        <li>
+            <strong>你上传或粘贴的乐谱内容：</strong>
+            只用于在服务器内存中解析并生成简谱预览。本站不会把乐谱正文写入数据库、文件或用于其他目的，也不会主动把乐谱内容输出到访问日志。
+        </li>
+        <li>
+            <strong>可选的背景图片：</strong>
+            会保存在当前服务器的进程内会话缓存中，方便之后修改设置时继续使用；会话空闲约 60 分钟后过期，重启服务也会清空。你也可以在页面上点击「清除已保留背景图」。
+        </li>
+        <li>
+            <strong>排版设置：</strong>
+            拍号、每行小节数、谱面宽度、颜色、背景透明度等，仅在生成当次预览时使用；夜间模式偏好保存在你浏览器本地的 <code>localStorage</code>，不会发送给服务器。
+        </li>
+    </ul>
+
+    <h2>Cookie 与本地存储</h2>
+    <p>
+        本站只使用运行所必需的 ASP.NET Core Session Cookie 和防伪 Cookie。它们用于保存当前会话状态（例如上次上传的乐谱和背景图）以及防止跨站请求伪造。本站不使用广告、分析或第三方跟踪 Cookie。
+    </p>
+
+    <h2>导出、下载与分享</h2>
+    <p>
+        点击「导出 JPEG」时，图片在你的浏览器中生成并下载到你的设备，本站不会收到生成的图片。
+        如果你通过局域网、ngrok、Cloudflare Tunnel、反向代理或云服务器访问本站，相应的网络服务提供方可能按其隐私政策处理 IP 地址、请求时间和访问日志等基础网络数据。
+    </p>
+
+    <h2>数据保留与安全</h2>
+    <p>
+        本站没有用户账户，也不保存可长期识别你身份的信息。服务器内存中的会话数据会随空闲超时或服务重启而清除。
+        请不要上传含有个人隐私、密码或其他敏感信息的文件；如果需要停止使用并清除本地会话，可以关闭浏览器标签或清除本站 Cookie。
+    </p>
+
+    <h2>联系我们</h2>
+    <p>
+        如对本隐私说明有疑问，或希望报告问题，请通过本项目的
+        <a href="https://github.com/TeoMixx/Sky-" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+         Issues 页面联系。
+    </p>
+</article>
