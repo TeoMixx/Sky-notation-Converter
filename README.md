@@ -8,7 +8,7 @@
 将 **Sky Studio** 乐谱转换为适合手机长图阅读的**简谱**。  
 支持普通/加密 JSON、ABC1/5 文本、背景图片、夜间模式和 JPEG 导出。
 
-![Sky简谱转换预览](docs/信笺 (1).jpeg)
+![信笺简谱预览](docs/xinjian-preview.jpeg)
 
 ## 功能
 
@@ -165,7 +165,7 @@ Sky简谱转换/
 │  ├─ appsettings.json         # 默认监听地址等
 │  ├─ run.bat                  # 发布后双击运行
 │  └─ wwwroot/                 # CSS、JS、Bootstrap、jQuery
-├─ docs/preview.png            # README 预览图
+├─ docs/xinjian-preview.jpeg   # README 预览图（信笺示例）
 ├─ publish/                    # 发布输出（已被 .gitignore 忽略）
 └─ Sky简谱转换.slnx
 ```
