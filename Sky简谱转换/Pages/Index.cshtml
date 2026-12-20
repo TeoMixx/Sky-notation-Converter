@@ -1869,12 +1869,18 @@
         transform: translateX(-50%);
         backdrop-filter: blur(18px);
         -webkit-backdrop-filter: blur(18px);
-        pointer-events: none;
+        pointer-events: auto;
         user-select: none;
+        cursor: grab;
+        touch-action: none;
     }
 
         .sky-pad-dock[hidden] {
             display: none;
+        }
+
+        .sky-pad-dock.is-dragging {
+            cursor: grabbing;
         }
 
     html.night-mode .sky-pad-dock {
@@ -1906,6 +1912,14 @@
         color: var(--app-faint);
         font-size: 10px;
         font-weight: 600;
+    }
+
+    .sky-pad-grip {
+        color: var(--app-faint);
+        font-size: 10px;
+        line-height: 1;
+        letter-spacing: -1px;
+        opacity: .85;
     }
 
     .sky-pad {
@@ -2658,10 +2672,11 @@
                     </div>
                 </div>
 
-                <div class="sky-pad-dock no-print" id="skyPadDock" hidden aria-hidden="true">
+                <div class="sky-pad-dock no-print" id="skyPadDock" hidden aria-hidden="true" title="拖动可移动键位，双击可回到默认位置">
                     <div class="sky-pad-caption">
                         <span class="sky-pad-caption-dot"></span>
                         <span>演奏键位</span>
+                        <span class="sky-pad-grip" aria-hidden="true">⋮⋮</span>
                         <span class="sky-pad-caption-right" id="skyPadInstrument">钢琴</span>
                     </div>
                     <div class="sky-pad" id="skyPad">
@@ -2777,6 +2792,18 @@
             for (var pk = 0; pk < padKeyEls.length; pk++) {
                 padKeys[padKeyEls[pk].getAttribute('data-pad-midi')] = padKeyEls[pk];
             }
+            var PAD_POSITION_KEY = 'sky-pad-position';
+            var padPosition = null;
+            var padDragging = false;
+            var padDragPointerId = null;
+            var padDragOffsetX = 0;
+            var padDragOffsetY = 0;
+            try {
+                var storedPadPosition = JSON.parse(localStorage.getItem(PAD_POSITION_KEY) || 'null');
+                if (storedPadPosition && isFinite(storedPadPosition.x) && isFinite(storedPadPosition.y)) {
+                    padPosition = { x: Number(storedPadPosition.x), y: Number(storedPadPosition.y) };
+                }
+            } catch (e) { }
 
             function clearPadLights() {
                 for (var timerKey in padTimers) {
@@ -2805,6 +2832,83 @@
                 if (option) padInstrument.textContent = option.textContent;
             }
 
+            function applyPadPosition(x, y) {
+                if (!padDock) return { x: 0, y: 0 };
+                var margin = 8;
+                var width = padDock.offsetWidth || 266;
+                var height = padDock.offsetHeight || 190;
+                var maxX = Math.max(margin, window.innerWidth - width - margin);
+                var maxY = Math.max(margin, window.innerHeight - height - margin);
+                var nextX = Math.max(margin, Math.min(maxX, Math.round(x)));
+                var nextY = Math.max(margin, Math.min(maxY, Math.round(y)));
+                padDock.style.left = nextX + 'px';
+                padDock.style.top = nextY + 'px';
+                padDock.style.bottom = 'auto';
+                padDock.style.transform = 'none';
+                return { x: nextX, y: nextY };
+            }
+
+            function restorePadPosition() {
+                if (!padDock || !padPosition) return;
+                applyPadPosition(padPosition.x, padPosition.y);
+            }
+
+            function savePadPosition() {
+                if (!padPosition) return;
+                try { localStorage.setItem(PAD_POSITION_KEY, JSON.stringify(padPosition)); } catch (e) { }
+            }
+
+            function resetPadPosition() {
+                padPosition = null;
+                if (padDock) {
+                    padDock.style.left = '';
+                    padDock.style.top = '';
+                    padDock.style.bottom = '';
+                    padDock.style.transform = '';
+                }
+                try { localStorage.removeItem(PAD_POSITION_KEY); } catch (e) { }
+            }
+
+            if (padDock) {
+                padDock.addEventListener('pointerdown', function (e) {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    if (padDragging || padDock.hidden) return;
+                    var rect = padDock.getBoundingClientRect();
+                    padDragging = true;
+                    padDragPointerId = e.pointerId;
+                    padDragOffsetX = e.clientX - rect.left;
+                    padDragOffsetY = e.clientY - rect.top;
+                    padPosition = applyPadPosition(rect.left, rect.top);
+                    padDock.classList.add('is-dragging');
+                    try { padDock.setPointerCapture(e.pointerId); } catch (err) { }
+                    if (e.cancelable) e.preventDefault();
+                });
+
+                padDock.addEventListener('pointermove', function (e) {
+                    if (!padDragging || e.pointerId !== padDragPointerId) return;
+                    padPosition = applyPadPosition(e.clientX - padDragOffsetX, e.clientY - padDragOffsetY);
+                    if (e.cancelable) e.preventDefault();
+                });
+
+                function endPadDrag() {
+                    if (!padDragging) return;
+                    padDragging = false;
+                    try { padDock.releasePointerCapture(padDragPointerId); } catch (err) { }
+                    padDragPointerId = null;
+                    padDock.classList.remove('is-dragging');
+                    savePadPosition();
+                }
+
+                padDock.addEventListener('pointerup', endPadDrag);
+                padDock.addEventListener('pointercancel', endPadDrag);
+                padDock.addEventListener('dblclick', resetPadPosition);
+            }
+
+            window.addEventListener('resize', function () {
+                if (!padDock || padDock.hidden || !padPosition) return;
+                padPosition = applyPadPosition(padPosition.x, padPosition.y);
+            });
+
             if (instrumentInput) {
                 var savedInstrument = null;
                 try { savedInstrument = localStorage.getItem('sky-playback-instrument'); } catch (e) { }
@@ -2828,7 +2932,16 @@
 
             function setUi(state) {
                 root.dataset.playbackState = state;
-                if (padDock) padDock.hidden = !(state === 'playing' || state === 'paused');
+                if (padDock) {
+                    var showPad = state === 'playing' || state === 'paused';
+                    padDock.hidden = !showPad;
+                    if (showPad) restorePadPosition();
+                    else if (padDragging) {
+                        padDragging = false;
+                        padDragPointerId = null;
+                        padDock.classList.remove('is-dragging');
+                    }
+                }
                 if (state === 'idle') clearPadLights();
                 if (state === 'playing') {
                     btn.classList.add('is-playing');
