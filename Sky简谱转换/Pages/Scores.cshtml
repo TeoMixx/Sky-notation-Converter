@@ -499,6 +499,10 @@
                             {
                                 <span class="score-badge">站长内置</span>
                             }
+                            @if (!string.IsNullOrWhiteSpace(score.BackgroundImage))
+                            {
+                                <span class="score-badge">含背景图</span>
+                            }
                         </div>
                         <p class="score-credits">
                             @if (!string.IsNullOrWhiteSpace(score.Author))
@@ -560,6 +564,10 @@
                             <div class="score-title-row">
                                 <h3 class="score-title">@score.Title</h3>
                                 <span class="score-badge">游客</span>
+                                @if (!string.IsNullOrWhiteSpace(score.BackgroundImage))
+                                {
+                                    <span class="score-badge">含背景图</span>
+                                }
                             </div>
                             <p class="score-credits">
                                 @if (!string.IsNullOrWhiteSpace(score.Author))

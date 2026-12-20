@@ -133,6 +133,15 @@ public class IndexModel : PageModel
             IncludeGuides = saved.IncludeGuides;
             MelodyColor = saved.MelodyColor;
             ChordColor = saved.ChordColor;
+            BackgroundOpacity = Math.Clamp(saved.BackgroundOpacity, 0, 100);
+            BackgroundBlur = Math.Clamp(saved.BackgroundBlur, 0, 20);
+            BackgroundFit = saved.BackgroundFit is "contain" or "repeat" or "width" ? saved.BackgroundFit : "contain";
+            BackgroundOffsetX = Math.Clamp(saved.BackgroundOffsetX, -300, 300);
+            BackgroundOffsetY = Math.Clamp(saved.BackgroundOffsetY, -300, 300);
+            if (!string.IsNullOrWhiteSpace(saved.BackgroundImage))
+                HttpContext.Session.SetString(BackgroundImageKey, saved.BackgroundImage);
+            else
+                HttpContext.Session.Remove(BackgroundImageKey);
             ScoreTitleOverride = saved.Title;
             HttpContext.Session.SetString(ScoreContentKey, saved.RawScore);
             HttpContext.Session.SetString(ScoreNameKey, saved.Title);
@@ -269,6 +278,12 @@ public class IndexModel : PageModel
                     IncludeGuides = IncludeGuides,
                     MelodyColor = MelodyColor,
                     ChordColor = ChordColor,
+                    BackgroundImage = HttpContext.Session.GetString(BackgroundImageKey) ?? "",
+                    BackgroundOpacity = BackgroundOpacity,
+                    BackgroundBlur = BackgroundBlur,
+                    BackgroundFit = BackgroundFit,
+                    BackgroundOffsetX = BackgroundOffsetX,
+                    BackgroundOffsetY = BackgroundOffsetY,
                     RawScore = content
                 });
                 TempData["LibraryToast"] = isOwner

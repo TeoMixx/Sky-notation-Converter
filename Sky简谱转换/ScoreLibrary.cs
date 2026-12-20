@@ -34,6 +34,12 @@ public sealed class SavedScore
     public bool IncludeGuides { get; set; }
     public string MelodyColor { get; set; } = "#111111";
     public string ChordColor { get; set; } = "#d97706";
+    public string BackgroundImage { get; set; } = "";
+    public int BackgroundOpacity { get; set; } = 30;
+    public int BackgroundBlur { get; set; }
+    public string BackgroundFit { get; set; } = "contain";
+    public int BackgroundOffsetX { get; set; }
+    public int BackgroundOffsetY { get; set; }
     public string RawScore { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
     public bool IsBuiltIn { get; set; }
@@ -139,7 +145,13 @@ public sealed class ScoreLibraryStore
                 s.MeasuresPerLine == candidate.MeasuresPerLine &&
                 s.SheetWidth == candidate.SheetWidth &&
                 s.KeySignatureText == candidate.KeySignatureText &&
-                s.ContributorName == candidate.ContributorName);
+                s.ContributorName == candidate.ContributorName &&
+                s.BackgroundImage == candidate.BackgroundImage &&
+                s.BackgroundOpacity == candidate.BackgroundOpacity &&
+                s.BackgroundBlur == candidate.BackgroundBlur &&
+                s.BackgroundFit == candidate.BackgroundFit &&
+                s.BackgroundOffsetX == candidate.BackgroundOffsetX &&
+                s.BackgroundOffsetY == candidate.BackgroundOffsetY);
             if (existing is not null) return existing;
 
             candidate.Id = Guid.NewGuid().ToString("N");
