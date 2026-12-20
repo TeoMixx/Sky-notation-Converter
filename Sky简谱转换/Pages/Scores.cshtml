@@ -469,22 +469,10 @@
             else
             {
                 <span class="library-role"><span class="library-role-dot" aria-hidden="true"></span>游客模式</span>
-                <details class="library-login" open="@(!string.IsNullOrEmpty(Model.LoginError))">
-                    <summary>站长登录</summary>
-                    <form method="post" asp-page-handler="OwnerLogin" class="library-login-form">
-                        <label for="ownerKey">站长口令</label>
-                        <input id="ownerKey" name="ownerKey" type="password" autocomplete="current-password" placeholder="输入站长口令" required />
-                        <button type="submit">进入站长模式</button>
-                    </form>
-                </details>
             }
         </div>
     </section>
 
-    @if (!string.IsNullOrEmpty(Model.LoginError))
-    {
-        <div class="library-error" role="alert">@Model.LoginError</div>
-    }
     @if (!string.IsNullOrEmpty(Model.Notice))
     {
         <div class="library-notice" role="status">@Model.Notice</div>

@@ -998,18 +998,12 @@
             box-shadow: 0 0 0 3px var(--app-accent-soft);
         }
 
-    .add-library-owner-hint {
+    .add-library-public-hint {
         margin-top: 10px !important;
         color: var(--app-faint);
         font-size: 11px;
         line-height: 1.5;
     }
-
-        .add-library-owner-hint a {
-            color: var(--app-accent);
-            text-decoration: underline;
-            text-underline-offset: 2px;
-        }
 
     .add-library-error {
         min-height: 18px;
@@ -2382,7 +2376,7 @@
                 <div class="add-library-name" id="addLibraryNameField">
                     <label for="guestContributorName">游客名称 <span>必填</span></label>
                     <input id="guestContributorName" type="text" maxlength="30" autocomplete="nickname" placeholder="例如：小明" />
-                    <p class="add-library-owner-hint">站长？<a asp-page="/Scores">去乐谱页登录站长模式</a>，登录后可以直接添加到「我的乐谱」。</p>
+                    <p class="add-library-public-hint">添加后，这份乐谱和你的名称会公开显示在「乐谱」页。</p>
                 </div>
                 <p class="add-library-error" id="addLibraryError" role="alert"></p>
                 <div class="add-library-actions">
