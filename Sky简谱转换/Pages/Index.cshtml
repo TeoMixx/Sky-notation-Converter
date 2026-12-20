@@ -12,6 +12,19 @@
         || Model.BackgroundFit != "contain"
         || Model.BackgroundOffsetX != 0
         || Model.BackgroundOffsetY != 0;
+    // 每行都按全谱最高的一列留出高度，避免没有和弦的小节看起来变矮。
+    // 最少也保留 3 个音符行的高度，让各行保持一致。
+    int minNoteRows = 3;
+    if (Model.Sheet != null)
+    {
+        foreach (var measure in Model.Sheet.Measures)
+        {
+            foreach (var column in measure.Columns)
+            {
+                minNoteRows = Math.Max(minNoteRows, 1 + column.Accompaniment.Count);
+            }
+        }
+    }
 }
 
 <style>
@@ -96,6 +109,7 @@
     .measure-row {
         display: flex;
         align-items: stretch;
+        min-height: calc(var(--measure-rows, 1) * 27px);
     }
 
     .measure-box {
@@ -150,6 +164,10 @@
             width: 1px;
             background: var(--guide-color);
             pointer-events: none;
+        }
+
+        .sheet-paper.no-guides .beat-cell + .beat-cell::before {
+            display: none;
         }
 
     /* 同一格里有多个先后发生的音时并排显示（不合并成和弦） */
@@ -604,6 +622,16 @@
         padding: 4px;
         border-radius: 11px;
     }
+
+    .switch-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+        .switch-stack .night-switch {
+            min-height: 30px;
+        }
 
     .night-switch {
         display: flex;
@@ -1257,10 +1285,16 @@
                             <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.1" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
                         </div>
                         <div class="field field-toggle">
-                            <span class="form-label">显示</span>
-                            <div class="form-check form-switch night-switch">
-                                <input asp-for="NightMode" class="form-check-input" role="switch" />
-                                <label asp-for="NightMode" class="form-check-label">夜间模式</label>
+                            <span class="form-label">显示选项</span>
+                            <div class="switch-stack">
+                                <div class="form-check form-switch night-switch">
+                                    <input asp-for="NightMode" class="form-check-input" role="switch" />
+                                    <label asp-for="NightMode" class="form-check-label">夜间模式</label>
+                                </div>
+                                <div class="form-check form-switch night-switch" title="关闭后预览和导出的 JPEG 都不显示列参考线">
+                                    <input asp-for="IncludeGuides" class="form-check-input" role="switch" />
+                                    <label asp-for="IncludeGuides" class="form-check-label">导出参考线</label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1368,7 +1402,7 @@
                 </div>
 
                 <div class="sheet-stage">
-                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
+                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle --measure-rows:@minNoteRows;">
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
                             <span>@Model.KeySignatureText</span>
@@ -1539,6 +1573,18 @@
             cb.addEventListener('change', function () {
                 applyNight(cb.checked);
                 try { localStorage.setItem('sky-night-mode', cb.checked ? '1' : '0'); } catch (e) { }
+            });
+        })();
+
+        // 参考线只在预览中即时切换；是否导出由同一个复选框随表单提交。
+        (function () {
+            var cb = document.getElementById('IncludeGuides');
+            if (!cb) return;
+            cb.addEventListener('change', function () {
+                var papers = document.querySelectorAll('.sheet-paper');
+                for (var i = 0; i < papers.length; i++) {
+                    papers[i].classList.toggle('no-guides', !cb.checked);
+                }
             });
         })();
 
