@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
@@ -43,6 +44,18 @@ public sealed class SavedScore
     public string RawScore { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
     public bool IsBuiltIn { get; set; }
+
+    /// <summary>按保存的 BPM、每小节格数和小节数估算的演奏时长（不包含播放结束后的回声余量）。</summary>
+    [JsonIgnore]
+    public string EstimatedDurationText
+    {
+        get
+        {
+            if (Measures <= 0 || SlotsPerMeasure <= 0 || Bpm <= 0 || !double.IsFinite(Bpm)) return "--:--";
+            int totalSeconds = Math.Max(0, (int)Math.Round(Measures * SlotsPerMeasure * 60.0 / Bpm));
+            return (totalSeconds / 60) + ":" + (totalSeconds % 60).ToString("00");
+        }
+    }
 }
 
 /// <summary>站长模式：通过口令设置一个本机 Cookie，用来区分站长添加和游客添加。</summary>

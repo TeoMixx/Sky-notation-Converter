@@ -354,6 +354,13 @@
         line-height: 1.3;
     }
 
+        .score-chip.score-duration {
+            border-color: rgba(180, 83, 9, .28);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+            font-weight: 650;
+        }
+
     .score-added {
         margin: 7px 0 0;
         color: var(--app-faint);
@@ -567,6 +574,7 @@
                             <span class="score-chip">每小节 @score.SlotsPerMeasure 格</span>
                             <span class="score-chip">@score.Bpm.ToString("0.##") BPM</span>
                             <span class="score-chip">@score.Measures 小节</span>
+                            <span class="score-chip score-duration">约 @score.EstimatedDurationText</span>
                         </div>
                         <p class="score-added">
                             @if (score.IsBuiltIn)
@@ -647,6 +655,7 @@
                                 <span class="score-chip">每小节 @score.SlotsPerMeasure 格</span>
                                 <span class="score-chip">@score.Bpm.ToString("0.##") BPM</span>
                                 <span class="score-chip">@score.Measures 小节</span>
+                                <span class="score-chip score-duration">约 @score.EstimatedDurationText</span>
                             </div>
                             <p class="score-added">游客：@score.ContributorName · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
                         </div>
