@@ -2306,7 +2306,7 @@
                     if (column.notes.length) columns.push(column);
                 }
                 columns.sort(function (a, b) { return a.t - b.t; });
-                total = columns.length ? columns[columns.length - 1].t + 1.5 : 0;
+                total = columns.length ? columns[columns.length - 1].t + 2.6 : 0;
                 if (position > total) position = total;
                 btn.disabled = columns.length === 0;
             }
@@ -2490,14 +2490,14 @@
 
                 // 轻微的空间回声：低通后的短延迟反馈，让声音不再那么干。
                 var echoDelay = ctx.createDelay(1.0);
-                echoDelay.delayTime.value = 0.23;
+                echoDelay.delayTime.value = 0.3;
                 var echoTone = ctx.createBiquadFilter();
                 echoTone.type = 'lowpass';
-                echoTone.frequency.value = 2200;
+                echoTone.frequency.value = 1900;
                 var echoFeedback = ctx.createGain();
-                echoFeedback.gain.value = 0.26;
+                echoFeedback.gain.value = 0.42;
                 var echoWet = ctx.createGain();
-                echoWet.gain.value = 0.22;
+                echoWet.gain.value = 0.24;
                 master.connect(echoDelay);
                 echoDelay.connect(echoTone);
                 echoTone.connect(echoWet);
