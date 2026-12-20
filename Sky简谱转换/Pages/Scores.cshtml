@@ -1,0 +1,602 @@
+@page
+@model Sky简谱转换.Pages.ScoresModel
+@{
+    ViewData["Title"] = "乐谱";
+}
+
+<style>
+    html.night-mode body {
+        background: #0b1017;
+        color: #e5e7eb;
+    }
+
+    html.night-mode .navbar {
+        background: rgba(17, 24, 35, .92) !important;
+        border-color: #243041 !important;
+    }
+
+    html.night-mode footer {
+        color: #8b95a5 !important;
+        border-color: #243041 !important;
+    }
+
+    .library-page {
+        --app-surface: #ffffff;
+        --app-surface-soft: #fbfbfc;
+        --app-border: #e7e9ee;
+        --app-border-strong: #d8dde6;
+        --app-text: #111827;
+        --app-text-soft: #374151;
+        --app-muted: #6b7280;
+        --app-faint: #9ca3af;
+        --app-accent: #b45309;
+        --app-accent-soft: #fff7ed;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 34px 0 56px;
+        color: var(--app-text);
+    }
+
+    html.night-mode .library-page {
+        --app-surface: #111823;
+        --app-surface-soft: #0e141d;
+        --app-border: #243041;
+        --app-border-strong: #344257;
+        --app-text: #f3f4f6;
+        --app-text-soft: #d1d5db;
+        --app-muted: #9ca3af;
+        --app-faint: #6b7280;
+        --app-accent: #f0b35a;
+        --app-accent-soft: rgba(217, 119, 6, .14);
+    }
+
+    .library-hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 28px;
+    }
+
+    .library-eyebrow {
+        margin-bottom: 10px;
+        color: var(--app-accent);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .16em;
+    }
+
+        .library-eyebrow span {
+            margin: 0 4px;
+            color: var(--app-faint);
+        }
+
+    .library-title {
+        margin: 0 0 8px;
+        color: var(--app-text);
+        font-size: clamp(2rem, 4vw, 2.8rem);
+        font-weight: 750;
+        letter-spacing: -.03em;
+    }
+
+    .library-subtitle {
+        margin: 0;
+        color: var(--app-muted);
+        font-size: .96rem;
+        line-height: 1.7;
+    }
+
+    .library-account {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .library-role {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border: 1px solid var(--app-border);
+        border-radius: 999px;
+        background: var(--app-surface);
+        color: var(--app-muted);
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .library-role-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--app-faint);
+    }
+
+    .library-role.is-owner {
+        border-color: var(--app-accent);
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+    }
+
+        .library-role.is-owner .library-role-dot {
+            background: var(--app-accent);
+        }
+
+    .library-account-btn,
+    .library-login summary {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 10px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 999px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+        .library-account-btn:hover,
+        .library-login summary:hover {
+            border-color: var(--app-accent);
+            color: var(--app-accent);
+        }
+
+    .library-login {
+        position: relative;
+    }
+
+        .library-login summary {
+            list-style: none;
+        }
+
+            .library-login summary::-webkit-details-marker {
+                display: none;
+            }
+
+    .library-login-form {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 220px;
+        padding: 12px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 12px;
+        background: var(--app-surface);
+        box-shadow: 0 24px 60px -28px rgba(15, 23, 42, .5);
+    }
+
+        .library-login-form label {
+            color: var(--app-muted);
+            font-size: 10.5px;
+        }
+
+        .library-login-form input {
+            width: 100%;
+            padding: 7px 9px;
+            border: 1px solid var(--app-border-strong);
+            border-radius: 8px;
+            background: var(--app-surface-soft);
+            color: var(--app-text);
+            font-size: 12px;
+            outline: none;
+        }
+
+            .library-login-form input:focus {
+                border-color: var(--app-accent);
+            }
+
+        .library-login-form button {
+            padding: 7px 10px;
+            border: 1px solid var(--app-accent);
+            border-radius: 8px;
+            background: var(--app-accent);
+            color: #fff;
+            font-size: 11.5px;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+    .library-notice,
+    .library-error {
+        margin-bottom: 18px;
+        padding: 11px 14px;
+        border: 1px solid var(--app-border);
+        border-left: 3px solid var(--app-accent);
+        border-radius: 10px;
+        background: var(--app-accent-soft);
+        color: var(--app-text-soft);
+        font-size: 12px;
+        line-height: 1.6;
+    }
+
+    .library-error {
+        border-left-color: #dc2626;
+        background: rgba(220, 38, 38, .08);
+        color: #b91c1c;
+    }
+
+    .library-section {
+        margin-top: 28px;
+    }
+
+    .library-section-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--app-border);
+    }
+
+    .library-section-kicker {
+        margin-bottom: 4px;
+        color: var(--app-accent);
+        font-size: 9.5px;
+        font-weight: 750;
+        letter-spacing: .15em;
+    }
+
+    .library-section-title {
+        margin: 0;
+        color: var(--app-text);
+        font-size: 1.1rem;
+        font-weight: 700;
+    }
+
+    .library-count {
+        color: var(--app-muted);
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    .library-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .score-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        padding: 15px 16px;
+        border: 1px solid var(--app-border);
+        border-radius: 15px;
+        background: var(--app-surface);
+        box-shadow: 0 14px 30px -28px rgba(15, 23, 42, .38);
+    }
+
+        .score-card.is-builtin {
+            border-color: rgba(180, 83, 9, .25);
+            background: linear-gradient(135deg, var(--app-surface), var(--app-accent-soft));
+        }
+
+    .score-cover {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-size: 18px;
+        font-weight: 700;
+    }
+
+    .score-main {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .score-title-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+    }
+
+    .score-title {
+        margin: 0;
+        color: var(--app-text);
+        font-size: 14.5px;
+        font-weight: 700;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+
+    .score-badge {
+        padding: 2px 6px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 999px;
+        color: var(--app-muted);
+        font-size: 9.5px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .score-credits {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin: 5px 0 0;
+        color: var(--app-muted);
+        font-size: 10.5px;
+        line-height: 1.5;
+    }
+
+    .score-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 9px;
+    }
+
+    .score-chip {
+        padding: 3px 6px;
+        border: 1px solid var(--app-border);
+        border-radius: 6px;
+        background: var(--app-surface-soft);
+        color: var(--app-text-soft);
+        font-size: 9.5px;
+        line-height: 1.3;
+    }
+
+    .score-added {
+        margin: 7px 0 0;
+        color: var(--app-faint);
+        font-size: 10px;
+    }
+
+    .score-open {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 10px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 9px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 11px;
+        font-weight: 650;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+        .score-open:hover {
+            border-color: var(--app-accent);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+        }
+
+    .library-empty {
+        padding: 30px 20px;
+        border: 1px dashed var(--app-border-strong);
+        border-radius: 15px;
+        color: var(--app-muted);
+        font-size: 12px;
+        line-height: 1.7;
+        text-align: center;
+    }
+
+        .library-empty strong {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--app-text-soft);
+            font-size: 13px;
+        }
+
+    .library-back {
+        display: inline-flex;
+        margin-top: 22px;
+        color: var(--app-accent);
+        font-size: 12px;
+        font-weight: 650;
+        text-decoration: none;
+    }
+
+        .library-back:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+    @@media (max-width: 760px) {
+        .library-hero {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .library-account {
+            justify-content: flex-start;
+        }
+
+        .library-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .library-login-form {
+            right: auto;
+            left: 0;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .score-card {
+            flex-wrap: wrap;
+        }
+
+        .score-open {
+            margin-left: 54px;
+        }
+    }
+</style>
+
+<script>
+    try {
+        if (localStorage.getItem('sky-night-mode') === '1')
+            document.documentElement.classList.add('night-mode');
+    } catch (e) { }
+</script>
+
+<div class="library-page">
+    <section class="library-hero">
+        <div>
+            <div class="library-eyebrow">SKY STUDIO <span>→</span> SCORE LIBRARY</div>
+            <h1 class="library-title">乐谱</h1>
+            <p class="library-subtitle">站长和游客添加的乐谱都会保存在这里，所有访客都能看到。</p>
+        </div>
+        <div class="library-account">
+            @if (Model.IsOwner)
+            {
+                <span class="library-role is-owner"><span class="library-role-dot" aria-hidden="true"></span>站长模式</span>
+                <form method="post" asp-page-handler="OwnerLogout">
+                    <button type="submit" class="library-account-btn">退出站长</button>
+                </form>
+            }
+            else
+            {
+                <span class="library-role"><span class="library-role-dot" aria-hidden="true"></span>游客模式</span>
+                <details class="library-login" open="@(!string.IsNullOrEmpty(Model.LoginError))">
+                    <summary>站长登录</summary>
+                    <form method="post" asp-page-handler="OwnerLogin" class="library-login-form">
+                        <label for="ownerKey">站长口令</label>
+                        <input id="ownerKey" name="ownerKey" type="password" autocomplete="current-password" placeholder="输入站长口令" required />
+                        <button type="submit">进入站长模式</button>
+                    </form>
+                </details>
+            }
+        </div>
+    </section>
+
+    @if (!string.IsNullOrEmpty(Model.LoginError))
+    {
+        <div class="library-error" role="alert">@Model.LoginError</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.Notice))
+    {
+        <div class="library-notice" role="status">@Model.Notice</div>
+    }
+
+    <section class="library-section" aria-labelledby="owner-scores-title">
+        <div class="library-section-head">
+            <div>
+                <div class="library-section-kicker">OWNER</div>
+                <h2 class="library-section-title" id="owner-scores-title">我的乐谱</h2>
+            </div>
+            <span class="library-count">@Model.OwnerScores.Count 首</span>
+        </div>
+        <div class="library-grid">
+            @foreach (var score in Model.OwnerScores)
+            {
+                var signatureLabel = score.TimeSignature == "3/4-wide" ? "3/4 宽版" : score.TimeSignatureLabel;
+                <article class="score-card @(score.IsBuiltIn ? "is-builtin" : "")">
+                    <div class="score-cover" aria-hidden="true">♫</div>
+                    <div class="score-main">
+                        <div class="score-title-row">
+                            <h3 class="score-title">@score.Title</h3>
+                            @if (score.IsBuiltIn)
+                            {
+                                <span class="score-badge">站长内置</span>
+                            }
+                        </div>
+                        <p class="score-credits">
+                            @if (!string.IsNullOrWhiteSpace(score.Author))
+                            {
+                                <span>@score.Author</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(score.TranscribedBy))
+                            {
+                                <span>制谱：@score.TranscribedBy</span>
+                            }
+                        </p>
+                        <div class="score-chips">
+                            <span class="score-chip">@signatureLabel</span>
+                            <span class="score-chip">每小节 @score.SlotsPerMeasure 格</span>
+                            <span class="score-chip">@score.Bpm.ToString("0.##") BPM</span>
+                            <span class="score-chip">@score.Measures 小节</span>
+                        </div>
+                        <p class="score-added">
+                            @if (score.IsBuiltIn)
+                            {
+                                <span>站长内置乐谱</span>
+                            }
+                            else
+                            {
+                                <span>站长添加 · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                            }
+                        </p>
+                    </div>
+                    <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                </article>
+            }
+        </div>
+    </section>
+
+    <section class="library-section" aria-labelledby="guest-scores-title">
+        <div class="library-section-head">
+            <div>
+                <div class="library-section-kicker">GUESTS</div>
+                <h2 class="library-section-title" id="guest-scores-title">游客乐谱</h2>
+            </div>
+            <span class="library-count">@Model.GuestScores.Count 首</span>
+        </div>
+        @if (Model.GuestScores.Count == 0)
+        {
+            <div class="library-empty">
+                <strong>还没有游客乐谱</strong>
+                在首页生成谱面后点「添加到乐谱」。游客填写自己的名称后，会出现在这里。
+            </div>
+        }
+        else
+        {
+            <div class="library-grid">
+                @foreach (var score in Model.GuestScores)
+                {
+                    var signatureLabel = score.TimeSignature == "3/4-wide" ? "3/4 宽版" : score.TimeSignatureLabel;
+                    <article class="score-card">
+                        <div class="score-cover" aria-hidden="true">♫</div>
+                        <div class="score-main">
+                            <div class="score-title-row">
+                                <h3 class="score-title">@score.Title</h3>
+                                <span class="score-badge">游客</span>
+                            </div>
+                            <p class="score-credits">
+                                @if (!string.IsNullOrWhiteSpace(score.Author))
+                                {
+                                    <span>@score.Author</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(score.TranscribedBy))
+                                {
+                                    <span>制谱：@score.TranscribedBy</span>
+                                }
+                            </p>
+                            <div class="score-chips">
+                                <span class="score-chip">@signatureLabel</span>
+                                <span class="score-chip">每小节 @score.SlotsPerMeasure 格</span>
+                                <span class="score-chip">@score.Bpm.ToString("0.##") BPM</span>
+                                <span class="score-chip">@score.Measures 小节</span>
+                            </div>
+                            <p class="score-added">游客：@score.ContributorName · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
+                        </div>
+                        <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <a class="library-back" asp-page="/Index">去首页排版新的谱面 →</a>
+</div>

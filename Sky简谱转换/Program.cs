@@ -1,7 +1,10 @@
+using Sky简谱转换;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+builder.Services.AddSingleton<ScoreLibraryStore>();
 
 // 允许上传较大的 Sky Studio JSON 文件。
 // 某些 Visual Studio/F5 调试宿主会把 multipart 上传限制在约 64KB，

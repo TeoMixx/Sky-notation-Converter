@@ -1,0 +1,77 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Configuration;
+
+namespace Sky简谱转换.Pages;
+
+public class ScoresModel : PageModel
+{
+    private readonly ScoreLibraryStore _scoreLibrary;
+    private readonly IConfiguration _configuration;
+
+    public ScoresModel(ScoreLibraryStore scoreLibrary, IConfiguration configuration)
+    {
+        _scoreLibrary = scoreLibrary;
+        _configuration = configuration;
+    }
+
+    public bool IsOwner => ScoreLibraryAccess.IsOwner(HttpContext, _configuration);
+    public List<SavedScore> OwnerScores { get; private set; } = new();
+    public List<SavedScore> GuestScores { get; private set; } = new();
+    public string? Notice { get; private set; }
+    public string? LoginError { get; private set; }
+
+    public IActionResult OnGet(string? ownerKey = null)
+    {
+        if (!string.IsNullOrWhiteSpace(ownerKey))
+        {
+            if (ScoreLibraryAccess.IsValidOwnerKey(ownerKey, _configuration))
+            {
+                ScoreLibraryAccess.SignIn(HttpContext);
+                return RedirectToPage();
+            }
+            LoginError = "站长口令不正确。";
+        }
+
+        if (Request.Query["login"] == "failed")
+            LoginError = "站长口令不正确。";
+
+        if (TempData["LibraryToast"] is string toast)
+            Notice = toast;
+        if (Request.Query["logout"] == "1")
+            Notice = "已退出站长模式。";
+
+        LoadScores();
+        return Page();
+    }
+
+    public IActionResult OnPostOwnerLogin(string? ownerKey)
+    {
+        if (ScoreLibraryAccess.IsValidOwnerKey(ownerKey, _configuration))
+        {
+            ScoreLibraryAccess.SignIn(HttpContext);
+            return RedirectToPage();
+        }
+        return RedirectToPage(new { login = "failed" });
+    }
+
+    public IActionResult OnPostOwnerLogout()
+    {
+        ScoreLibraryAccess.SignOut(HttpContext);
+        return RedirectToPage(new { logout = "1" });
+    }
+
+    private void LoadScores()
+    {
+        var all = _scoreLibrary.GetAll();
+        OwnerScores = all
+            .Where(s => s.Category == ScoreLibraryRoles.Owner)
+            .OrderByDescending(s => s.IsBuiltIn)
+            .ThenByDescending(s => s.CreatedAtUtc)
+            .ToList();
+        GuestScores = all
+            .Where(s => s.Category == ScoreLibraryRoles.Guest)
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .ToList();
+    }
+}

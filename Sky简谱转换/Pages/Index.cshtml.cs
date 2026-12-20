@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Configuration;
 
 namespace Sky简谱转换.Pages;
 
@@ -11,6 +12,16 @@ public class IndexModel : PageModel
 {
     private const long MaxBackgroundBytes = 5 * 1024 * 1024;
     private const string WideThreeFourSignature = "3/4-wide";
+    private readonly ScoreLibraryStore _scoreLibrary;
+    private readonly IConfiguration _configuration;
+
+    public IndexModel(ScoreLibraryStore scoreLibrary, IConfiguration configuration)
+    {
+        _scoreLibrary = scoreLibrary;
+        _configuration = configuration;
+    }
+
+    public bool IsOwner => ScoreLibraryAccess.IsOwner(HttpContext, _configuration);
 
     private const string ScoreContentKey = "Sky.ScoreContent";
     private const string ScoreNameKey = "Sky.ScoreFileName";
@@ -98,35 +109,45 @@ public class IndexModel : PageModel
     /// <summary>Session 中是否保留了背景图。</summary>
     public bool HasRetainedBackground { get; private set; }
 
-    public void OnGet()
+    public void OnGet(string? scoreId = null)
     {
+        if (!string.IsNullOrWhiteSpace(scoreId))
+        {
+            var saved = _scoreLibrary.Find(scoreId);
+            if (saved is null)
+            {
+                ErrorMessage = "找不到这首乐谱，它可能没有保存在当前服务器上。";
+                LoadRetainedState();
+                SheetBackgroundStyle = BuildSheetStyle();
+                return;
+            }
+
+            RawJsonInput = saved.RawScore;
+            TimeSignature = saved.TimeSignature;
+            NormalizeTimeSignatureSelection();
+            BpmOverride = saved.BpmOverride;
+            MeasuresPerLine = Math.Clamp(saved.MeasuresPerLine, 1, 8);
+            SheetWidth = Math.Clamp(saved.SheetWidth, 320, 3000);
+            KeySignatureText = string.IsNullOrWhiteSpace(saved.KeySignatureText) ? "1 = C" : saved.KeySignatureText;
+            NightMode = saved.NightMode;
+            IncludeGuides = saved.IncludeGuides;
+            MelodyColor = saved.MelodyColor;
+            ChordColor = saved.ChordColor;
+            ScoreTitleOverride = saved.Title;
+            HttpContext.Session.SetString(ScoreContentKey, saved.RawScore);
+            HttpContext.Session.SetString(ScoreNameKey, saved.Title);
+            TryBuildSheet(saved.RawScore, saved.Title);
+            LoadRetainedState();
+            SheetBackgroundStyle = BuildSheetStyle();
+            return;
+        }
+
         LoadRetainedState();
     }
 
     public async Task<IActionResult> OnPostAsync()
     {
-        bool wideThreeFour = string.Equals(TimeSignature, WideThreeFourSignature, StringComparison.OrdinalIgnoreCase);
-        int timeNumerator = 4;
-        int timeDenominator = 4;
-        if (!wideThreeFour && !TryParseTimeSignature(TimeSignature, out timeNumerator, out timeDenominator))
-        {
-            timeNumerator = 4;
-            timeDenominator = 4;
-        }
-        if (wideThreeFour)
-        {
-            timeNumerator = 3;
-            timeDenominator = 4;
-        }
-        else
-        {
-            TimeSignature = $"{timeNumerator}/{timeDenominator}";
-        }
-
-        // 普通拍号每小节格数 = 拍数 × 2（4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16）。
-        // 宽版 3/4 使用每拍 4 格（每小节 12 格），用于八分音符较多、6 格显得过密的 3/4 曲子。
-        int maxSlots = wideThreeFour ? 12 : Math.Max(1, timeNumerator * 2);
-        SlotsPerMeasure = maxSlots;
+        NormalizeTimeSignatureSelection();
 
         if (MeasuresPerLine < 1 || MeasuresPerLine > 8) MeasuresPerLine = 4;
         if (SheetWidth < 320 || SheetWidth > 3000) SheetWidth = 700;
@@ -212,32 +233,49 @@ public class IndexModel : PageModel
         HttpContext.Session.SetString(ScoreContentKey, content);
         HttpContext.Session.SetString(ScoreNameKey, scoreName ?? "未命名乐谱");
 
-        try
+        TryBuildSheet(content, scoreName);
+
+        // 用户点击了「添加到乐谱」：站长直接归入我的乐谱，游客必须填写名称后归入游客乐谱。
+        bool wantsAddToLibrary = Request.HasFormContentType &&
+            string.Equals(Request.Form["AddToLibrary"].ToString(), "1", StringComparison.Ordinal);
+        if (wantsAddToLibrary && Sheet is not null && string.IsNullOrEmpty(ErrorMessage))
         {
-            var converter = new SkyScoreConverter();
-            // ABC1/5 文本格式的头部没有歌名，用上传的文件名当标题（粘贴文本时不套用“粘贴的 JSON”）。
-            string? fallbackTitle = string.IsNullOrWhiteSpace(scoreName) || scoreName == "粘贴的 JSON"
-                ? null
-                : Path.GetFileNameWithoutExtension(scoreName);
-            Sheet = converter.ParseToSheet(content, 1.0, timeNumerator, SlotsPerMeasure, timeDenominator, fallbackTitle, BpmOverride);
-            if (!string.IsNullOrWhiteSpace(ScoreTitleOverride))
-                Sheet.Title = ScoreTitleOverride.Trim();
-            // 最后一行不足 MeasuresPerLine 时用空小节补齐，让最后一行也是四个小节位置。
-            var rows = Sheet.Measures.Chunk(MeasuresPerLine).Select(c => c.ToList()).ToList();
-            if (rows.Count > 0 && rows[^1].Count < MeasuresPerLine)
+            bool isOwner = IsOwner;
+            string contributorName = isOwner ? "站长" : (Request.Form["ContributorName"].ToString() ?? "").Trim();
+            if (!isOwner && string.IsNullOrWhiteSpace(contributorName))
             {
-                while (rows[^1].Count < MeasuresPerLine)
-                    rows[^1].Add(new ScoreMeasure());
+                ErrorMessage = "游客添加乐谱需要先填写名称。";
             }
-            MeasureRows = rows;
-        }
-        catch (JsonException)
-        {
-            ErrorMessage = "解析失败：内容不是有效的 Sky Studio 乐谱（支持 JSON、加密 JSON 和 ABC1/5 文本）。请确认上传的是 Sky Studio 导出的 .txt / .json 文件。";
-        }
-        catch (Exception ex)
-        {
-            ErrorMessage = $"解析失败：{ex.Message}";
+            else
+            {
+                if (contributorName.Length > 30) contributorName = contributorName[..30];
+                _scoreLibrary.Add(new SavedScore
+                {
+                    Title = Sheet.Title,
+                    Author = Sheet.Author,
+                    TranscribedBy = Sheet.TranscribedBy,
+                    Category = isOwner ? ScoreLibraryRoles.Owner : ScoreLibraryRoles.Guest,
+                    ContributorName = contributorName,
+                    TimeSignature = TimeSignature,
+                    TimeSignatureLabel = TimeSignatureLabel,
+                    BpmOverride = BpmOverride,
+                    Bpm = Sheet.Bpm,
+                    SlotsPerMeasure = SlotsPerMeasure,
+                    Measures = Sheet.Measures.Count,
+                    MeasuresPerLine = MeasuresPerLine,
+                    SheetWidth = SheetWidth,
+                    KeySignatureText = KeySignatureText,
+                    NightMode = NightMode,
+                    IncludeGuides = IncludeGuides,
+                    MelodyColor = MelodyColor,
+                    ChordColor = ChordColor,
+                    RawScore = content
+                });
+                TempData["LibraryToast"] = isOwner
+                    ? "已添加到「我的乐谱」，所有访客都能在乐谱页看到。"
+                    : "已添加到「游客乐谱」。";
+                return RedirectToPage("/Scores");
+            }
         }
 
         LoadRetainedState();
@@ -316,6 +354,75 @@ public class IndexModel : PageModel
             sb.Append("--acc-color:").Append(chord).Append(';');
 
         return sb.ToString();
+    }
+
+    private void NormalizeTimeSignatureSelection()
+    {
+        bool wideThreeFour = string.Equals(TimeSignature, WideThreeFourSignature, StringComparison.OrdinalIgnoreCase);
+        int timeNumerator = 4;
+        int timeDenominator = 4;
+        if (!wideThreeFour && !TryParseTimeSignature(TimeSignature, out timeNumerator, out timeDenominator))
+        {
+            timeNumerator = 4;
+            timeDenominator = 4;
+        }
+        if (wideThreeFour)
+        {
+            timeNumerator = 3;
+            timeDenominator = 4;
+        }
+        else
+        {
+            TimeSignature = $"{timeNumerator}/{timeDenominator}";
+        }
+
+        // 普通拍号每小节格数 = 拍数 × 2（4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16）。
+        // 宽版 3/4 使用每拍 4 格（每小节 12 格）。
+        SlotsPerMeasure = wideThreeFour ? 12 : Math.Max(1, timeNumerator * 2);
+    }
+
+    private void TryBuildSheet(string content, string? scoreName)
+    {
+        try
+        {
+            int timeNumerator = 4;
+            int timeDenominator = 4;
+            if (TimeSignature == WideThreeFourSignature)
+            {
+                timeNumerator = 3;
+                timeDenominator = 4;
+            }
+            else if (!TryParseTimeSignature(TimeSignature, out timeNumerator, out timeDenominator))
+            {
+                timeNumerator = 4;
+                timeDenominator = 4;
+            }
+
+            var converter = new SkyScoreConverter();
+            // ABC1/5 文本格式的头部没有歌名，用上传的文件名当标题（粘贴文本时不套用“粘贴的 JSON”）。
+            string? fallbackTitle = string.IsNullOrWhiteSpace(scoreName) || scoreName == "粘贴的 JSON"
+                ? null
+                : Path.GetFileNameWithoutExtension(scoreName);
+            Sheet = converter.ParseToSheet(content, 1.0, timeNumerator, SlotsPerMeasure, timeDenominator, fallbackTitle, BpmOverride);
+            if (!string.IsNullOrWhiteSpace(ScoreTitleOverride))
+                Sheet.Title = ScoreTitleOverride.Trim();
+            // 最后一行不足 MeasuresPerLine 时用空小节补齐，让最后一行也是四个小节位置。
+            var rows = Sheet.Measures.Chunk(MeasuresPerLine).Select(c => c.ToList()).ToList();
+            if (rows.Count > 0 && rows[^1].Count < MeasuresPerLine)
+            {
+                while (rows[^1].Count < MeasuresPerLine)
+                    rows[^1].Add(new ScoreMeasure());
+            }
+            MeasureRows = rows;
+        }
+        catch (JsonException)
+        {
+            ErrorMessage = "解析失败：内容不是有效的 Sky Studio 乐谱（支持 JSON、加密 JSON 和 ABC1/5 文本）。请确认上传的是 Sky Studio 导出的 .txt / .json 文件。";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"解析失败：{ex.Message}";
+        }
     }
 
     private static string NormalizeColor(string? color, string fallback)

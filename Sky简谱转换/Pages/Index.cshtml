@@ -887,6 +887,173 @@
             color: #111827;
         }
 
+    .btn-add-library {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 10px 16px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 12px;
+        background: var(--app-surface);
+        color: var(--app-text);
+        font-size: 13.5px;
+        font-weight: 650;
+        cursor: pointer;
+        transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+    }
+
+        .btn-add-library:hover {
+            border-color: var(--app-accent);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+        }
+
+        .btn-add-library:focus-visible {
+            outline: 2px solid var(--app-accent);
+            outline-offset: 2px;
+        }
+
+    .add-library-dialog {
+        width: min(400px, calc(100vw - 32px));
+        padding: 22px;
+        border: 1px solid var(--app-border);
+        border-radius: 18px;
+        background: var(--app-surface);
+        color: var(--app-text);
+        box-shadow: 0 30px 90px -25px rgba(15, 23, 42, .55);
+    }
+
+        .add-library-dialog::backdrop {
+            background: rgba(15, 23, 42, .48);
+            backdrop-filter: blur(4px);
+        }
+
+    .add-library-dialog-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        margin-bottom: 16px;
+    }
+
+    .add-library-dialog-icon {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .add-library-dialog h2 {
+        margin: 0 0 4px;
+        color: var(--app-text);
+        font-size: 17px;
+        font-weight: 700;
+    }
+
+    .add-library-dialog p {
+        margin: 0;
+    }
+
+    #addLibraryDialogIntro {
+        color: var(--app-muted);
+        font-size: 12px;
+        line-height: 1.55;
+    }
+
+    .add-library-name label {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 6px;
+        color: var(--app-text-soft);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+        .add-library-name label span {
+            color: var(--app-accent);
+            font-size: 10.5px;
+            font-weight: 500;
+        }
+
+    .add-library-name input {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 10px;
+        background: var(--app-surface-soft);
+        color: var(--app-text);
+        font-size: 13px;
+        outline: none;
+    }
+
+        .add-library-name input:focus {
+            border-color: var(--app-accent);
+            box-shadow: 0 0 0 3px var(--app-accent-soft);
+        }
+
+    .add-library-owner-hint {
+        margin-top: 10px !important;
+        color: var(--app-faint);
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+        .add-library-owner-hint a {
+            color: var(--app-accent);
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+    .add-library-error {
+        min-height: 18px;
+        margin-top: 10px !important;
+        color: #dc2626;
+        font-size: 11.5px;
+    }
+
+    .add-library-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .add-library-cancel,
+    .add-library-confirm {
+        padding: 8px 14px;
+        border-radius: 9px;
+        font-size: 12.5px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+    .add-library-cancel {
+        border: 1px solid var(--app-border-strong);
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+    }
+
+    .add-library-confirm {
+        border: 1px solid var(--app-accent);
+        background: var(--app-accent);
+        color: #fff;
+    }
+
+    html.night-mode .add-library-confirm {
+        color: #1a1206;
+    }
+
+    .add-library-dialog [hidden] {
+        display: none;
+    }
+
     .privacy-note {
         margin: 0;
         color: var(--app-faint);
@@ -2196,10 +2363,33 @@
                 </details>
 
                 <div class="form-footer">
+                    <input type="hidden" id="AddToLibraryFlag" name="AddToLibrary" value="" />
+                    <input type="hidden" id="ContributorName" name="ContributorName" value="" />
                     <button type="submit" class="btn btn-primary btn-generate">生成谱面 <span aria-hidden="true">→</span></button>
-                    <p class="privacy-note">文件仅在服务器内存中处理 · <a asp-page="/Privacy">隐私说明</a></p>
+                    <button type="submit" class="btn-add-library" id="addToLibraryBtn">添加到乐谱</button>
+                    <p class="privacy-note">默认仅内存处理 · 添加到乐谱后公开可见 · <a asp-page="/Privacy">隐私说明</a></p>
                 </div>
             </form>
+
+            <dialog class="add-library-dialog" id="addLibraryDialog" data-is-owner="@(Model.IsOwner ? "true" : "false")">
+                <div class="add-library-dialog-head">
+                    <span class="add-library-dialog-icon" aria-hidden="true">♫</span>
+                    <div>
+                        <h2 id="addLibraryDialogTitle">添加到乐谱</h2>
+                        <p id="addLibraryDialogIntro">添加到乐谱后，所有访问本站的访客都能看到。</p>
+                    </div>
+                </div>
+                <div class="add-library-name" id="addLibraryNameField">
+                    <label for="guestContributorName">游客名称 <span>必填</span></label>
+                    <input id="guestContributorName" type="text" maxlength="30" autocomplete="nickname" placeholder="例如：小明" />
+                    <p class="add-library-owner-hint">站长？<a asp-page="/Scores">去乐谱页登录站长模式</a>，登录后可以直接添加到「我的乐谱」。</p>
+                </div>
+                <p class="add-library-error" id="addLibraryError" role="alert"></p>
+                <div class="add-library-actions">
+                    <button type="button" class="add-library-cancel" id="addLibraryCancelBtn">取消</button>
+                    <button type="button" class="add-library-confirm" id="addLibraryConfirmBtn">确认添加</button>
+                </div>
+            </dialog>
         </section>
 
         <section class="preview-pane" aria-label="谱面预览">
@@ -3803,6 +3993,78 @@
                     }
                 });
             }
+        })();
+
+        // 添加到乐谱：游客需要填写名称；站长登录后直接归入「我的乐谱」。
+        (function () {
+            var addBtn = document.getElementById('addToLibraryBtn');
+            var dialog = document.getElementById('addLibraryDialog');
+            if (!addBtn || !dialog) return;
+
+            var addFlag = document.getElementById('AddToLibraryFlag');
+            var contributorInput = document.getElementById('ContributorName');
+            var guestField = document.getElementById('addLibraryNameField');
+            var guestInput = document.getElementById('guestContributorName');
+            var dialogTitle = document.getElementById('addLibraryDialogTitle');
+            var dialogIntro = document.getElementById('addLibraryDialogIntro');
+            var errorEl = document.getElementById('addLibraryError');
+            var cancelBtn = document.getElementById('addLibraryCancelBtn');
+            var confirmBtn = document.getElementById('addLibraryConfirmBtn');
+            var isOwner = dialog.dataset.isOwner === 'true';
+
+            function openAddDialog() {
+                if (isOwner) {
+                    guestField.hidden = true;
+                    dialogTitle.textContent = '添加到我的乐谱';
+                    dialogIntro.textContent = '会保存到「我的乐谱」，所有访问本站的访客都能在「乐谱」页看到。';
+                } else {
+                    guestField.hidden = false;
+                    dialogTitle.textContent = '添加到游客乐谱';
+                    dialogIntro.textContent = '游客添加需要填写名称，会显示在「乐谱」页的「游客乐谱」中。';
+                    guestInput.value = '';
+                }
+                errorEl.textContent = '';
+                dialog.showModal();
+                window.setTimeout(function () {
+                    if (!guestField.hidden) guestInput.focus();
+                }, 50);
+            }
+
+            addBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (!dialog.open) openAddDialog();
+            });
+
+            cancelBtn.addEventListener('click', function () {
+                dialog.close();
+            });
+
+            function confirmAdd() {
+                var contributor = '';
+                if (!isOwner) {
+                    contributor = guestInput.value.trim();
+                    if (!contributor) {
+                        errorEl.textContent = '请填写你的名称，再添加游客乐谱。';
+                        guestInput.focus();
+                        return;
+                    }
+                }
+                contributorInput.value = contributor;
+                addFlag.value = '1';
+                dialog.close();
+                if (addBtn.form) addBtn.form.requestSubmit();
+            }
+
+            confirmBtn.addEventListener('click', confirmAdd);
+            guestInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    confirmAdd();
+                }
+            });
+            dialog.addEventListener('click', function (e) {
+                if (e.target === dialog) dialog.close();
+            });
         })();
     </script>
 }
