@@ -12,19 +12,6 @@
         || Model.BackgroundFit != "contain"
         || Model.BackgroundOffsetX != 0
         || Model.BackgroundOffsetY != 0;
-    // 每行都按全谱最高的一列留出高度，避免没有和弦的小节看起来变矮。
-    // 最少也保留 3 个音符行的高度，让各行保持一致。
-    int minNoteRows = 3;
-    if (Model.Sheet != null)
-    {
-        foreach (var measure in Model.Sheet.Measures)
-        {
-            foreach (var column in measure.Columns)
-            {
-                minNoteRows = Math.Max(minNoteRows, 1 + column.Accompaniment.Count);
-            }
-        }
-    }
 }
 
 <style>
@@ -1522,7 +1509,7 @@
                 </div>
 
                 <div class="sheet-stage">
-                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle --measure-rows:@minNoteRows;">
+                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
                             <span>@Model.KeySignatureText</span>
@@ -1540,7 +1527,15 @@
                         <div class="sheet-flow">
                             @foreach (var row in Model.MeasureRows)
                             {
-                                <div class="measure-row">
+                                int rowNoteRows = 3;
+                                foreach (var rowMeasure in row)
+                                {
+                                    foreach (var rowColumn in rowMeasure.Columns)
+                                    {
+                                        rowNoteRows = Math.Max(rowNoteRows, 1 + rowColumn.Accompaniment.Count);
+                                    }
+                                }
+                                <div class="measure-row" style="--measure-rows:@rowNoteRows">
                                     @foreach (var measure in row)
                                     {
                                         var slotMap = measure.Columns

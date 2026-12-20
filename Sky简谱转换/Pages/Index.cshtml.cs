@@ -54,9 +54,9 @@ public class IndexModel : PageModel
     [BindProperty]
     public bool NightMode { get; set; }
 
-    /// <summary>是否在预览和导出的谱面中显示 16 分格参考线。默认开启。</summary>
+    /// <summary>是否在预览和导出的谱面中显示 16 分格参考线。默认关闭。</summary>
     [BindProperty]
-    public bool IncludeGuides { get; set; } = true;
+    public bool IncludeGuides { get; set; } = false;
 
     [BindProperty]
     public string MelodyColor { get; set; } = "#111111";
