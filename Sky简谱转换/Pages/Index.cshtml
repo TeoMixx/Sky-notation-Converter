@@ -1107,6 +1107,276 @@
             max-width: none;
         }
 
+    /* 快捷生成：位于「输入乐谱」标题右侧 */
+    .quick-generate-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+        padding: 5px 10px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 999px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 11.5px;
+        font-weight: 650;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+        .quick-generate-btn:hover {
+            border-color: var(--app-accent);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+        }
+
+    .btn-edit-score {
+        padding: 8px 12px;
+        border: 1px solid var(--app-border);
+        border-radius: 10px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 12.5px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+        .btn-edit-score:hover {
+            background: var(--app-surface-soft);
+            color: var(--app-text);
+        }
+
+        .btn-edit-score:disabled {
+            opacity: .5;
+        }
+
+    .playback-instrument {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 6px;
+        margin: 0;
+        color: var(--app-faint);
+        font-size: 11.5px;
+        white-space: nowrap;
+    }
+
+        .playback-instrument select {
+            height: 31px;
+            padding: 2px 24px 2px 10px;
+            border: 1px solid var(--app-border-strong);
+            border-radius: 999px;
+            background-color: var(--app-surface);
+            color: var(--app-text-soft);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+            .playback-instrument select:focus {
+                outline: 2px solid rgba(217, 119, 6, .22);
+                outline-offset: 2px;
+            }
+
+    .play-score-btn:disabled {
+        opacity: .5;
+        cursor: default;
+    }
+
+    /* 谱面编辑器 */
+    .score-editor {
+        margin-bottom: 14px;
+        padding: 14px 16px 13px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 14px;
+        background: var(--app-surface);
+        box-shadow: 0 10px 30px -24px rgba(15, 23, 42, .3);
+    }
+
+    .score-editor-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 11px;
+    }
+
+        .score-editor-top .text-button {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+    .editor-title {
+        color: var(--app-text);
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .editor-status {
+        margin-top: 3px;
+        color: var(--app-muted);
+        font-size: 11.5px;
+        line-height: 1.55;
+    }
+
+    .editor-grid {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 10px;
+    }
+
+    .editor-control {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 78px;
+        margin: 0;
+        color: var(--app-faint);
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+        .editor-control .form-select {
+            min-height: 36px;
+            padding: 5px 27px 5px 9px;
+            border-radius: 9px;
+            font-size: 13px;
+        }
+
+    .editor-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+    }
+
+    .editor-btn {
+        padding: 7px 11px;
+        border: 1px solid var(--app-border);
+        border-radius: 9px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+        .editor-btn:hover {
+            background: var(--app-surface-soft);
+            color: var(--app-text);
+        }
+
+        .editor-btn:disabled {
+            opacity: .45;
+        }
+
+    .editor-btn-primary {
+        border-color: #111827;
+        background: #111827;
+        color: #fff;
+    }
+
+        .editor-btn-primary:hover {
+            background: #1f2937;
+            color: #fff;
+        }
+
+    html.night-mode .editor-btn-primary {
+        border-color: #f3f4f6;
+        background: #f3f4f6;
+        color: #111827;
+    }
+
+    .editor-btn-danger {
+        border-color: #fecaca;
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+        .editor-btn-danger:hover {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+    html.night-mode .editor-btn-danger {
+        border-color: rgba(239, 68, 68, .35);
+        background: rgba(239, 68, 68, .12);
+        color: #fca5a5;
+    }
+
+    .score-editor-foot {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--app-border);
+    }
+
+    .btn-apply-edits {
+        padding: 8px 14px;
+        border: 0;
+        border-radius: 9px;
+        background: #111827;
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 700;
+    }
+
+        .btn-apply-edits:hover {
+            background: #1f2937;
+            color: #fff;
+        }
+
+    html.night-mode .btn-apply-edits {
+        background: #f3f4f6;
+        color: #111827;
+    }
+
+    .editor-dirty {
+        color: var(--app-faint);
+        font-size: 11.5px;
+    }
+
+        .editor-dirty.is-dirty {
+            color: var(--app-accent);
+            font-weight: 650;
+        }
+
+    .sheet-paper.editing .melody-note,
+    .sheet-paper.editing .acc-note {
+        border-radius: 4px;
+        cursor: pointer;
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+    }
+
+        .sheet-paper.editing .melody-note:hover,
+        .sheet-paper.editing .acc-note:hover {
+            outline-color: rgba(217, 119, 6, .45);
+        }
+
+    .sheet-paper.editing .melody-note.is-note-selected,
+    .sheet-paper.editing .acc-note.is-note-selected {
+        outline: 2px solid #d97706;
+        outline-offset: 3px;
+        background: rgba(217, 119, 6, .14);
+    }
+
+    .sheet-paper.editing .beat-cell {
+        cursor: pointer;
+    }
+
+        .sheet-paper.editing .beat-cell:hover {
+            background: rgba(217, 119, 6, .06);
+        }
+
+        .sheet-paper.editing .beat-cell.is-edit-target {
+            border-radius: 4px;
+            background: rgba(217, 119, 6, .13);
+            box-shadow: inset 0 0 0 1px rgba(217, 119, 6, .5);
+        }
     /* ============================================================
        Responsive: tablet first, then phone
        ============================================================ */
@@ -1208,7 +1478,38 @@
             }
 
         .playback-bar {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
             gap: 8px;
+        }
+
+        .play-score-btn {
+            grid-column: 1;
+            grid-row: 1;
+        }
+
+        .playback-instrument {
+            grid-column: 2;
+            grid-row: 1;
+            justify-self: start;
+        }
+
+        .playback-volume {
+            grid-column: 3;
+            grid-row: 1;
+            justify-self: end;
+        }
+
+        .playback-progress {
+            grid-column: 1 / span 2;
+            grid-row: 2;
+        }
+
+        .playback-time {
+            grid-column: 3;
+            grid-row: 2;
+            justify-self: end;
         }
 
         .playback-volume span {
@@ -1297,6 +1598,7 @@
                     <div class="section-head">
                         <span class="section-index">01</span>
                         <h2 class="section-title">输入乐谱</h2>
+                        <button type="submit" class="quick-generate-btn" title="使用当前设置直接生成谱面">快捷生成 <span aria-hidden="true">→</span></button>
                     </div>
 
                     <div class="field-grid">
@@ -1489,6 +1791,7 @@
                         <span class="preview-stats">@Model.Sheet.Measures.Count 小节 · @Model.MeasureRows.Count 行 · @Model.Sheet.Bpm.ToString("0.##") BPM</span>
                     </div>
                     <div class="preview-actions">
+                        <button type="button" class="btn btn-edit-score" id="editScoreBtn">编辑谱面</button>
                         <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
                         <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
                     </div>
@@ -1497,6 +1800,15 @@
                             <span class="play-glyph" id="playScoreGlyph" aria-hidden="true">▶</span>
                             <span id="playScoreLabel">播放谱面</span>
                         </button>
+                        <label class="playback-instrument" for="playbackInstrument">
+                            <span>乐器</span>
+                            <select id="playbackInstrument" aria-label="播放乐器">
+                                <option value="piano">钢琴</option>
+                                <option value="guitar">吉他</option>
+                                <option value="kalimba">卡林巴</option>
+                                <option value="violin">小提琴</option>
+                            </select>
+                        </label>
                         <div class="playback-progress" id="playbackProgress" role="progressbar" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                             <span class="playback-progress-fill" id="playbackProgressFill"></span>
                         </div>
@@ -1508,8 +1820,55 @@
                     </div>
                 </div>
 
+                <div class="score-editor no-print" id="scoreEditor" hidden>
+                    <div class="score-editor-top">
+                        <div>
+                            <div class="editor-title">编辑谱面</div>
+                            <div class="editor-status" id="editorStatus" aria-live="polite">点击谱面上的音符进行修改或删除，或点击拍位添加音符。</div>
+                        </div>
+                        <button type="button" class="text-button" id="discardEditsBtn">放弃修改</button>
+                    </div>
+                    <div class="editor-grid">
+                        <label class="editor-control" for="editNotePitch">
+                            音高
+                            <select id="editNotePitch" class="form-select">
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                            </select>
+                        </label>
+                        <label class="editor-control" for="editNoteOctave">
+                            音区
+                            <select id="editNoteOctave" class="form-select">
+                                <option value="-1">低音</option>
+                                <option value="0" selected>中音</option>
+                                <option value="1">高音</option>
+                            </select>
+                        </label>
+                        <div class="editor-buttons">
+                            <button type="button" class="btn editor-btn editor-btn-primary" id="applyNoteEditBtn">应用</button>
+                            <button type="button" class="btn editor-btn editor-btn-danger" id="deleteNoteBtn">删除</button>
+                            <button type="button" class="btn editor-btn" id="addNoteBtn">添加音符</button>
+                        </div>
+                    </div>
+                    <div class="score-editor-foot">
+                        <button type="button" class="btn btn-apply-edits" id="saveEditsBtn">保存并重新生成</button>
+                        <span class="editor-dirty" id="editorDirty" aria-live="polite">尚未修改</span>
+                    </div>
+                </div>
+
                 <div class="sheet-stage">
-                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")" data-export-width="@Model.SheetWidth" style="@Model.SheetBackgroundStyle">
+                    <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")"
+                         data-export-width="@Model.SheetWidth"
+                         data-score-title="@Model.Sheet.Title"
+                         data-score-author="@Model.Sheet.Author"
+                         data-score-transcribed-by="@Model.Sheet.TranscribedBy"
+                         data-bpm="@Model.Sheet.Bpm.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                         style="@Model.SheetBackgroundStyle">
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
                             <span>@Model.KeySignatureText</span>
@@ -1524,6 +1883,10 @@
                             }
                         </div>
 
+                        @{
+                            double msPerBit = 60000.0 / Math.Max(1.0, Model.Sheet.Bpm);
+                            int measureOrdinal = 0;
+                        }
                         <div class="sheet-flow">
                             @foreach (var row in Model.MeasureRows)
                             {
@@ -1538,6 +1901,8 @@
                                 <div class="measure-row" style="--measure-rows:@rowNoteRows">
                                     @foreach (var measure in row)
                                     {
+                                        measureOrdinal++;
+                                        double measureStartMs = (measureOrdinal - 1) * Model.Sheet.SlotsPerMeasure * msPerBit;
                                         var slotMap = measure.Columns
                                             .GroupBy(c => c.Slot)
                                             .ToDictionary(g => g.Key, g => g.ToList());
@@ -1549,21 +1914,25 @@
                                             }
                                             @for (int slot = 0; slot < Model.Sheet.SlotsPerMeasure; slot++)
                                             {
+                                                double slotTimeMs = measureStartMs + slot * msPerBit;
                                                 slotMap.TryGetValue(slot, out var cols);
                                                 int colCount = cols?.Count ?? 0;
                                                 bool tripleHead = cols != null && colCount == 2 && cols.All(c => c.ThirtySecondGroupSize == 3);
                                                 bool tripleTail = cols != null && colCount == 1 && cols[0].ThirtySecondGroupSize == 3;
-                                                <div class="beat-cell @(cols == null ? "is-rest" : "") @(colCount > 1 ? "has-cluster" : "") @(tripleHead ? "triple-head" : "") @(tripleTail ? "triple-tail" : "")">
+                                                <div class="beat-cell @(cols == null ? "is-rest" : "") @(colCount > 1 ? "has-cluster" : "") @(tripleHead ? "triple-head" : "") @(tripleTail ? "triple-tail" : "")"
+                                                     data-measure="@measureOrdinal"
+                                                     data-slot="@(slot + 1)"
+                                                     data-time-ms="@slotTimeMs.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)">
                                                     @if (cols != null)
                                                     {
                                                         <div class="slot-notes">
                                                             @foreach (var col in cols)
                                                             {
                                                                 <div class="note-col @(col.IsThirtySecond ? "is-32" : "")" data-time-ms="@col.TimeMs.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)">
-                                                                    <div class="melody-note jp-note @col.Melody.DotClass" data-midi="@col.Melody.Midi">@col.Melody.Pitch</div>
+                                                                    <div class="melody-note jp-note @col.Melody.DotClass" data-midi="@col.Melody.Midi" data-pitch="@col.Melody.Pitch" data-octave="@col.Melody.Octave">@col.Melody.Pitch</div>
                                                                     @foreach (var acc in col.Accompaniment)
                                                                     {
-                                                                        <div class="acc-note jp-note @acc.DotClass" data-midi="@acc.Midi">@acc.Pitch</div>
+                                                                        <div class="acc-note jp-note @acc.DotClass" data-midi="@acc.Midi" data-pitch="@acc.Pitch" data-octave="@acc.Octave">@acc.Pitch</div>
                                                                     }
                                                                 </div>
                                                             }
@@ -1596,27 +1965,33 @@
             var bar = document.getElementById('playbackProgress');
             var timeLabel = document.getElementById('playbackTime');
             var volumeInput = document.getElementById('playbackVolume');
+            var instrumentInput = document.getElementById('playbackInstrument');
 
             var columns = [];
-            var colEls = document.querySelectorAll('.sheet-paper .note-col');
-            for (var ci = 0; ci < colEls.length; ci++) {
-                var colEl = colEls[ci];
-                var tMs = parseFloat(colEl.getAttribute('data-time-ms'));
-                if (!isFinite(tMs)) continue;
-                var noteEls = colEl.querySelectorAll('.melody-note, .acc-note');
-                var column = { t: Math.max(0, tMs) / 1000, notes: [] };
-                for (var ni = 0; ni < noteEls.length; ni++) {
-                    var ne = noteEls[ni];
-                    var midi = parseInt(ne.getAttribute('data-midi'), 10);
-                    if (!isFinite(midi)) continue;
-                    column.notes.push({ midi: midi, melody: ne.classList.contains('melody-note') });
-                }
-                if (column.notes.length) columns.push(column);
-            }
-            columns.sort(function (a, b) { return a.t - b.t; });
-            if (!columns.length) { btn.disabled = true; return; }
+            var total = 0;
 
-            var total = columns[columns.length - 1].t + 0.9;
+            function loadColumns() {
+                columns = [];
+                var colEls = document.querySelectorAll('.sheet-paper .note-col');
+                for (var ci = 0; ci < colEls.length; ci++) {
+                    var colEl = colEls[ci];
+                    var tMs = parseFloat(colEl.getAttribute('data-time-ms'));
+                    if (!isFinite(tMs)) continue;
+                    var noteEls = colEl.querySelectorAll('.melody-note, .acc-note');
+                    var column = { t: Math.max(0, tMs) / 1000, notes: [] };
+                    for (var ni = 0; ni < noteEls.length; ni++) {
+                        var ne = noteEls[ni];
+                        var midi = parseInt(ne.getAttribute('data-midi'), 10);
+                        if (!isFinite(midi)) continue;
+                        column.notes.push({ midi: midi, melody: ne.classList.contains('melody-note') });
+                    }
+                    if (column.notes.length) columns.push(column);
+                }
+                columns.sort(function (a, b) { return a.t - b.t; });
+                total = columns.length ? columns[columns.length - 1].t + 0.9 : 0;
+                btn.disabled = columns.length === 0;
+            }
+            loadColumns();
 
             function formatTime(sec) {
                 sec = Math.max(0, Math.floor(sec));
@@ -1640,6 +2015,26 @@
             var startAt = 0;
             var rafId = 0;
             var volume = volumeInput ? Math.max(0, Math.min(1, (parseInt(volumeInput.value, 10) || 70) / 100)) : 0.7;
+            var instrument = instrumentInput ? instrumentInput.value : 'piano';
+
+            if (instrumentInput) {
+                var savedInstrument = null;
+                try { savedInstrument = localStorage.getItem('sky-playback-instrument'); } catch (e) { }
+                if (savedInstrument) {
+                    for (var ii = 0; ii < instrumentInput.options.length; ii++) {
+                        if (instrumentInput.options[ii].value === savedInstrument) {
+                            instrumentInput.value = savedInstrument;
+                            break;
+                        }
+                    }
+                }
+                instrument = instrumentInput.value;
+                instrumentInput.addEventListener('change', function () {
+                    instrument = instrumentInput.value;
+                    try { localStorage.setItem('sky-playback-instrument', instrument); } catch (e) { }
+                    if (ctx) stopPlayback();
+                });
+            }
 
             function setUi(state) {
                 root.dataset.playbackState = state;
@@ -1682,29 +2077,71 @@
             function playTone(when, freq, dur, velocity, isMelody) {
                 var osc = ctx.createOscillator();
                 var gain = ctx.createGain();
-                osc.type = isMelody ? 'sine' : 'triangle';
+                var attack = 0.012;
+                var peak = velocity;
+                var overtoneRatio = 2;
+                var overtoneGain = 0.13;
+                var overtoneDecay = 0.7;
+                var isViolin = instrument === 'violin';
+
+                if (instrument === 'guitar') {
+                    osc.type = isMelody ? 'triangle' : 'sawtooth';
+                    attack = 0.006;
+                    peak = velocity * 0.9;
+                    overtoneGain = 0.09;
+                    overtoneDecay = 0.45;
+                } else if (instrument === 'kalimba') {
+                    osc.type = 'sine';
+                    attack = 0.004;
+                    peak = velocity * 0.95;
+                    overtoneRatio = 3.01;
+                    overtoneGain = 0.24;
+                    overtoneDecay = 0.38;
+                } else if (isViolin) {
+                    osc.type = 'sawtooth';
+                    attack = 0.075;
+                    peak = velocity * 0.55;
+                    overtoneGain = 0;
+                } else {
+                    // 默认：钢琴
+                    osc.type = isMelody ? 'sine' : 'triangle';
+                }
+
+                attack = Math.min(attack, Math.max(0.003, dur * 0.45));
                 osc.frequency.value = freq;
-                osc.connect(gain);
+                if (instrument === 'violin') {
+                    var filter = ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = Math.max(800, Math.min(3500, freq * 4));
+                    filter.Q.value = 0.7;
+                    osc.connect(filter);
+                    filter.connect(gain);
+                } else {
+                    osc.connect(gain);
+                }
                 gain.connect(master);
                 gain.gain.setValueAtTime(0.0001, when);
-                gain.gain.exponentialRampToValueAtTime(velocity, when + 0.012);
+                gain.gain.exponentialRampToValueAtTime(peak, when + attack);
+                if (instrument === 'violin') {
+                    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak * 0.68), when + Math.min(dur * 0.6, 0.45));
+                }
                 gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
                 osc.start(when);
                 osc.stop(when + dur + 0.03);
 
-                if (isMelody) {
-                    // 轻微的高八度泛音，让音色更接近柔和的光遇琴音。
+                if (overtoneGain > 0 && overtoneRatio > 0 && (isMelody || instrument === 'kalimba' || instrument === 'guitar')) {
                     var overtone = ctx.createOscillator();
-                    var overtoneGain = ctx.createGain();
+                    var overtoneGainNode = ctx.createGain();
                     overtone.type = 'sine';
-                    overtone.frequency.value = freq * 2;
-                    overtone.connect(overtoneGain);
-                    overtoneGain.connect(master);
-                    overtoneGain.gain.setValueAtTime(0.0001, when);
-                    overtoneGain.gain.exponentialRampToValueAtTime(velocity * 0.13, when + 0.014);
-                    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur * 0.7));
+                    overtone.frequency.value = freq * overtoneRatio;
+                    overtone.connect(overtoneGainNode);
+                    overtoneGainNode.connect(master);
+                    overtoneGainNode.gain.setValueAtTime(0.0001, when);
+                    overtoneGainNode.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * overtoneGain), when + 0.014);
+                    var overEnd = Math.max(0.05, Math.min(dur, dur * overtoneDecay));
+                    overtoneGainNode.gain.exponentialRampToValueAtTime(0.0001, when + overEnd);
                     overtone.start(when);
-                    overtone.stop(when + dur + 0.03);
+                    overtone.stop(when + overEnd + 0.03);
                 }
             }
 
@@ -1735,6 +2172,16 @@
                 if (ctx.state === 'running') rafId = requestAnimationFrame(tick);
             }
 
+            function stopPlayback() {
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = 0;
+                if (ctx) { try { ctx.close(); } catch (e) { } }
+                ctx = null;
+                master = null;
+                setUi('idle');
+                updateProgress(0);
+            }
+
             function finish() {
                 if (rafId) cancelAnimationFrame(rafId);
                 rafId = 0;
@@ -1743,6 +2190,12 @@
                 master = null;
                 setUi('idle');
                 updateProgress(total);
+            }
+
+            function refresh() {
+                if (ctx) stopPlayback();
+                loadColumns();
+                updateProgress(0);
             }
 
             async function start() {
@@ -1793,6 +2246,352 @@
                     try { localStorage.setItem('sky-playback-volume', volumeInput.value); } catch (e) { }
                 });
             }
+
+            window.SkyScorePlayback = {
+                refresh: refresh,
+                stop: stopPlayback
+            };
+        })();
+
+        // 谱面自定义：点选音符修改/删除，点击拍位添加音符；保存时写回标准 Sky Studio JSON 并重新生成。
+        (function () {
+            var editBtn = document.getElementById('editScoreBtn');
+            var editor = document.getElementById('scoreEditor');
+            var paper = document.querySelector('.sheet-paper');
+            if (!editBtn || !editor || !paper) return;
+
+            var statusEl = document.getElementById('editorStatus');
+            var pitchSel = document.getElementById('editNotePitch');
+            var octaveSel = document.getElementById('editNoteOctave');
+            var applyBtn = document.getElementById('applyNoteEditBtn');
+            var deleteBtn = document.getElementById('deleteNoteBtn');
+            var addBtn = document.getElementById('addNoteBtn');
+            var saveBtn = document.getElementById('saveEditsBtn');
+            var discardBtn = document.getElementById('discardEditsBtn');
+            var dirtyEl = document.getElementById('editorDirty');
+            var form = document.querySelector('.control-card');
+
+            var semitones = [0, 2, 4, 5, 7, 9, 11];
+            var editing = false;
+            var dirty = false;
+            var savingEdits = false;
+            var selectedNote = null;
+            var targetCell = null;
+
+            function midiFrom(pitch, octave) {
+                var degree = parseInt(pitch, 10);
+                if (!(degree >= 1 && degree <= 7)) degree = 1;
+                return 60 + (octave + 1) * 12 + semitones[degree - 1];
+            }
+
+            function keyFromMidi(midi) {
+                var rel = midi - 60;
+                var oct = Math.floor(rel / 12) - 1;
+                var semi = ((rel % 12) + 12) % 12;
+                var degree = semitones.indexOf(semi);
+                if (degree < 0) return -1;
+                var key = (oct + 1) * 7 + degree;
+                return key >= 0 && key <= 14 ? key : -1;
+            }
+
+            function allowed(pitch, octave) {
+                return !(octave === 1 && pitch !== 1);
+            }
+
+            function setStatus(text) {
+                if (statusEl) statusEl.textContent = text;
+            }
+
+            function updateButtons() {
+                if (applyBtn) applyBtn.disabled = !selectedNote;
+                if (deleteBtn) deleteBtn.disabled = !selectedNote;
+                if (addBtn) addBtn.disabled = !targetCell;
+            }
+
+            function clearSelectedNote() {
+                if (selectedNote) selectedNote.classList.remove('is-note-selected');
+                selectedNote = null;
+            }
+
+            function clearTargetCell() {
+                if (targetCell) targetCell.classList.remove('is-edit-target');
+                targetCell = null;
+            }
+
+            function octaveName(octave) {
+                return octave === -1 ? '低音' : octave === 1 ? '高音' : '中音';
+            }
+
+            function selectNote(note) {
+                clearSelectedNote();
+                clearTargetCell();
+                selectedNote = note;
+                note.classList.add('is-note-selected');
+                var pitch = parseInt(note.getAttribute('data-pitch'), 10) || 1;
+                var octave = parseInt(note.getAttribute('data-octave'), 10);
+                if (isNaN(octave)) octave = 0;
+                if (pitchSel) pitchSel.value = String(pitch);
+                if (octaveSel) octaveSel.value = String(octave);
+                var cell = note.closest('.beat-cell');
+                var measure = cell ? cell.getAttribute('data-measure') : '?';
+                var slot = cell ? cell.getAttribute('data-slot') : '?';
+                var role = note.classList.contains('melody-note') ? '主旋律' : '和弦';
+                setStatus('已选第 ' + measure + ' 小节，第 ' + slot + ' 格 · ' + role + ' ' + pitch + '（' + octaveName(octave) + '）');
+                updateButtons();
+            }
+
+            function selectTargetCell(cell) {
+                clearSelectedNote();
+                clearTargetCell();
+                targetCell = cell;
+                cell.classList.add('is-edit-target');
+                var measure = cell.getAttribute('data-measure');
+                var slot = cell.getAttribute('data-slot');
+                setStatus('已选第 ' + measure + ' 小节，第 ' + slot + ' 格 — 设置好音高/音区后点击「添加音符」');
+                updateButtons();
+            }
+
+            function applyNoteToElement(note, pitch, octave) {
+                note.textContent = String(pitch);
+                note.setAttribute('data-pitch', String(pitch));
+                note.setAttribute('data-octave', String(octave));
+                note.setAttribute('data-midi', String(midiFrom(pitch, octave)));
+                note.classList.remove('dot1', 'dot2');
+                if (octave === 0) note.classList.add('dot1');
+                else if (octave >= 1) note.classList.add('dot2');
+            }
+
+            function normalizeColumn(col) {
+                if (!col) return;
+                var notes = Array.prototype.slice.call(col.querySelectorAll('.melody-note, .acc-note'));
+                notes.sort(function (a, b) {
+                    return (parseInt(b.getAttribute('data-midi'), 10) || 0) - (parseInt(a.getAttribute('data-midi'), 10) || 0);
+                });
+                for (var i = 0; i < notes.length; i++) {
+                    notes[i].classList.remove('melody-note', 'acc-note');
+                    notes[i].classList.add(i === 0 ? 'melody-note' : 'acc-note');
+                    col.appendChild(notes[i]);
+                }
+            }
+
+            function recalcRows() {
+                var rows = paper.querySelectorAll('.measure-row');
+                for (var i = 0; i < rows.length; i++) {
+                    var maxRows = 3;
+                    var cols = rows[i].querySelectorAll('.note-col');
+                    for (var j = 0; j < cols.length; j++) {
+                        var count = cols[j].querySelectorAll('.melody-note, .acc-note').length;
+                        if (count > maxRows) maxRows = count;
+                    }
+                    rows[i].style.setProperty('--measure-rows', String(maxRows));
+                }
+            }
+
+            function refreshCell(cell) {
+                if (!cell) return;
+                var cols = cell.querySelectorAll('.note-col');
+                if (cols.length === 0) {
+                    cell.classList.add('is-rest');
+                    cell.classList.remove('has-cluster', 'triple-head', 'triple-tail');
+                } else {
+                    cell.classList.remove('is-rest', 'triple-head', 'triple-tail');
+                    cell.classList.toggle('has-cluster', cols.length > 1);
+                }
+            }
+
+            function createNoteElement(pitch, octave) {
+                var note = document.createElement('div');
+                note.className = 'melody-note jp-note';
+                note.setAttribute('data-midi', String(midiFrom(pitch, octave)));
+                note.setAttribute('data-pitch', String(pitch));
+                note.setAttribute('data-octave', String(octave));
+                note.textContent = String(pitch);
+                if (octave === 0) note.classList.add('dot1');
+                else if (octave >= 1) note.classList.add('dot2');
+                return note;
+            }
+
+            function markDirty() {
+                dirty = true;
+                if (dirtyEl) {
+                    dirtyEl.textContent = '有未保存的修改';
+                    dirtyEl.classList.add('is-dirty');
+                }
+                if (window.SkyScorePlayback) window.SkyScorePlayback.refresh();
+            }
+
+            editBtn.addEventListener('click', function () {
+                if (editing) return;
+                if (window.SkyScorePlayback) window.SkyScorePlayback.stop();
+                editing = true;
+                editor.hidden = false;
+                paper.classList.add('editing');
+                editBtn.disabled = true;
+                editBtn.textContent = '编辑中…';
+                setStatus('点击谱面上的音符进行修改或删除，或点击拍位添加音符。');
+                updateButtons();
+            });
+
+            paper.addEventListener('click', function (e) {
+                if (!editing) return;
+                var note = e.target.closest ? e.target.closest('.melody-note, .acc-note') : null;
+                if (note && paper.contains(note)) {
+                    e.preventDefault();
+                    selectNote(note);
+                    return;
+                }
+                var cell = e.target.closest ? e.target.closest('.beat-cell') : null;
+                if (cell && paper.contains(cell)) {
+                    e.preventDefault();
+                    selectTargetCell(cell);
+                }
+            });
+
+            if (applyBtn) {
+                applyBtn.addEventListener('click', function () {
+                    if (!selectedNote) return;
+                    var pitch = parseInt(pitchSel.value, 10) || 1;
+                    var octave = parseInt(octaveSel.value, 10);
+                    if (isNaN(octave)) octave = 0;
+                    if (!allowed(pitch, octave)) {
+                        alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
+                        return;
+                    }
+                    applyNoteToElement(selectedNote, pitch, octave);
+                    normalizeColumn(selectedNote.closest('.note-col'));
+                    recalcRows();
+                    markDirty();
+                    setStatus('已应用音高修改。可以继续点选其他音符，或保存并重新生成。');
+                });
+            }
+
+            if (deleteBtn) {
+                deleteBtn.addEventListener('click', function () {
+                    if (!selectedNote) return;
+                    var col = selectedNote.closest('.note-col');
+                    var cell = col ? col.closest('.beat-cell') : null;
+                    selectedNote.classList.remove('is-note-selected');
+                    selectedNote.remove();
+                    selectedNote = null;
+                    if (col) {
+                        if (col.querySelectorAll('.melody-note, .acc-note').length === 0) col.remove();
+                        else normalizeColumn(col);
+                    }
+                    if (cell) {
+                        var slotNotes = cell.querySelector('.slot-notes');
+                        if (slotNotes && !slotNotes.querySelector('.note-col')) slotNotes.remove();
+                        refreshCell(cell);
+                    }
+                    recalcRows();
+                    markDirty();
+                    updateButtons();
+                    setStatus('已删除音符。可以继续选择其他音符，或保存并重新生成。');
+                });
+            }
+
+            if (addBtn) {
+                addBtn.addEventListener('click', function () {
+                    if (!targetCell) return;
+                    var pitch = parseInt(pitchSel.value, 10) || 1;
+                    var octave = parseInt(octaveSel.value, 10);
+                    if (isNaN(octave)) octave = 0;
+                    if (!allowed(pitch, octave)) {
+                        alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
+                        return;
+                    }
+                    var cell = targetCell;
+                    var firstCol = cell.querySelector('.note-col');
+                    var time = firstCol ? firstCol.getAttribute('data-time-ms') : cell.getAttribute('data-time-ms');
+                    if (!time) {
+                        alert('这个位置无法添加音符。');
+                        return;
+                    }
+                    var newNote = createNoteElement(pitch, octave);
+                    if (firstCol) {
+                        firstCol.appendChild(newNote);
+                        normalizeColumn(firstCol);
+                    } else {
+                        var slotNotes = document.createElement('div');
+                        slotNotes.className = 'slot-notes';
+                        var col = document.createElement('div');
+                        col.className = 'note-col';
+                        col.setAttribute('data-time-ms', time);
+                        col.appendChild(newNote);
+                        slotNotes.appendChild(col);
+                        cell.appendChild(slotNotes);
+                        refreshCell(cell);
+                    }
+                    clearTargetCell();
+                    recalcRows();
+                    markDirty();
+                    selectNote(newNote);
+                    setStatus('已添加音符。可以继续编辑，或保存并重新生成。');
+                });
+            }
+
+            if (saveBtn) {
+                saveBtn.addEventListener('click', function () {
+                    if (!dirty) {
+                        setStatus('还没有修改音符。');
+                        return;
+                    }
+                    var notes = [];
+                    var colEls = paper.querySelectorAll('.note-col');
+                    for (var i = 0; i < colEls.length; i++) {
+                        var time = parseFloat(colEls[i].getAttribute('data-time-ms'));
+                        if (!isFinite(time)) continue;
+                        var noteEls = colEls[i].querySelectorAll('.melody-note, .acc-note');
+                        for (var j = 0; j < noteEls.length; j++) {
+                            var midi = parseInt(noteEls[j].getAttribute('data-midi'), 10);
+                            var key = keyFromMidi(midi);
+                            if (key < 0) continue;
+                            notes.push({ time: Math.round(time * 1000) / 1000, key: '1Key' + key });
+                        }
+                    }
+                    if (!notes.length) {
+                        alert('至少保留一个音符才能保存。');
+                        return;
+                    }
+                    notes.sort(function (a, b) { return a.time - b.time || a.key.localeCompare(b.key); });
+                    var json = JSON.stringify([{
+                        name: paper.getAttribute('data-score-title') || '未命名',
+                        author: paper.getAttribute('data-score-author') || '',
+                        transcribedBy: paper.getAttribute('data-score-transcribed-by') || '',
+                        bpm: parseFloat(paper.getAttribute('data-bpm')) || 120,
+                        isEncrypted: false,
+                        songNotes: notes
+                    }]);
+                    var raw = document.getElementById('RawJsonInput');
+                    if (!raw) return;
+                    raw.value = json;
+                    var fileInput = document.getElementById('ScoreFile');
+                    if (fileInput) {
+                        fileInput.value = '';
+                        fileInput.removeAttribute('name');
+                    }
+                    savingEdits = true;
+                    var generate = document.querySelector('.btn-generate');
+                    if (generate) generate.click();
+                    else if (form) form.submit();
+                });
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    if (editing && dirty && !savingEdits) {
+                        e.preventDefault();
+                        alert('有尚未保存的谱面修改。请先点击「保存并重新生成」，或点击「放弃修改」。');
+                    }
+                });
+            }
+
+            if (discardBtn) {
+                discardBtn.addEventListener('click', function () {
+                    if (confirm('放弃所有未保存的谱面修改并重新加载？')) location.reload();
+                });
+            }
+
+            updateButtons();
         })();
 
         // 导出 JPEG：用浏览器原生的 SVG foreignObject 渲染整张谱面。
