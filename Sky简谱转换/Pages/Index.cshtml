@@ -1009,24 +1009,59 @@
 
     .playback-progress {
         flex: 1 1 90px;
+        position: relative;
         min-width: 60px;
-        height: 4px;
-        overflow: hidden;
-        border-radius: 999px;
-        background: #e5e7eb;
+        height: 20px;
+        cursor: pointer;
+        touch-action: none;
     }
 
-    html.night-mode .playback-progress {
+        .playback-progress::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 4px;
+            margin-top: -2px;
+            border-radius: 999px;
+            background: #e5e7eb;
+        }
+
+    html.night-mode .playback-progress::before {
         background: #263244;
     }
 
+        .playback-progress:focus-visible {
+            outline: 2px solid rgba(217, 119, 6, .55);
+            outline-offset: 2px;
+            border-radius: 999px;
+        }
+
     .playback-progress-fill {
+        position: absolute;
+        left: 0;
+        top: 50%;
         display: block;
         width: 0;
-        height: 100%;
-        border-radius: inherit;
+        height: 4px;
+        margin-top: -2px;
+        border-radius: 999px;
         background: var(--app-accent);
     }
+
+        .playback-progress-fill::after {
+            content: "";
+            position: absolute;
+            right: -5px;
+            top: 50%;
+            width: 10px;
+            height: 10px;
+            margin-top: -5px;
+            border-radius: 50%;
+            background: var(--app-accent);
+            box-shadow: 0 0 0 2px var(--app-surface);
+        }
 
     .playback-time {
         flex: 0 0 auto;
@@ -1103,8 +1138,37 @@
         scrollbar-color: var(--app-border-strong) transparent;
     }
 
-        .sheet-stage .sheet-paper {
-            max-width: none;
+    .sheet-stage .sheet-paper {
+        max-width: none;
+    }
+
+    /* 播放时在谱面上移动的红色播放线 */
+    .score-playhead {
+        display: none;
+        position: absolute;
+        width: 2px;
+        z-index: 4;
+        border-radius: 2px;
+        background: #ef4444;
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, .16), 0 0 10px rgba(239, 68, 68, .38);
+        pointer-events: none;
+    }
+
+        .score-playhead.is-visible {
+            display: block;
+        }
+
+        .score-playhead::before {
+            content: "";
+            position: absolute;
+            top: -3px;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            transform: translateX(-50%);
+            box-shadow: 0 0 0 2px var(--sheet-bg);
         }
 
     /* 快捷生成：位于「输入乐谱」标题右侧 */
@@ -1863,7 +1927,7 @@
                                 <option value="violin">小提琴</option>
                             </select>
                         </label>
-                        <div class="playback-progress" id="playbackProgress" role="progressbar" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div class="playback-progress" id="playbackProgress" role="slider" tabindex="0" aria-label="播放进度（可点击或拖动）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="点击或拖动调整播放进度，也可以用左右方向键">
                             <span class="playback-progress-fill" id="playbackProgressFill"></span>
                         </div>
                         <span class="playback-time" id="playbackTime">0:00 / 0:00</span>
@@ -2050,6 +2114,14 @@
 
             var columns = [];
             var total = 0;
+            var position = 0;
+            var startOffset = 0;
+            var sheet = document.querySelector('.sheet-paper');
+            var playhead = document.createElement('div');
+            playhead.className = 'score-playhead no-print';
+            playhead.id = 'scorePlayhead';
+            playhead.setAttribute('aria-hidden', 'true');
+            if (sheet) sheet.appendChild(playhead);
 
             function loadColumns() {
                 columns = [];
@@ -2070,6 +2142,7 @@
                 }
                 columns.sort(function (a, b) { return a.t - b.t; });
                 total = columns.length ? columns[columns.length - 1].t + 1.5 : 0;
+                if (position > total) position = total;
                 btn.disabled = columns.length === 0;
             }
             loadColumns();
@@ -2140,9 +2213,61 @@
             function updateProgress(sec) {
                 var p = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
                 if (fill) fill.style.width = (p * 100).toFixed(2) + '%';
-                if (bar) bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+                if (bar) {
+                    bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+                    bar.setAttribute('aria-valuetext', formatTime(sec) + ' / ' + formatTime(total));
+                }
                 if (timeLabel) timeLabel.textContent = formatTime(sec) + ' / ' + formatTime(total);
+                updatePlayhead(sec);
             }
+
+            function updatePlayhead(sec) {
+                if (!playhead || !sheet || !columns.length) return;
+                var ms = Math.max(0, sec * 1000);
+                var measureEls = sheet.querySelectorAll('.measure-box');
+                var found = null;
+                for (var i = 0; i < measureEls.length; i++) {
+                    var cells = measureEls[i].querySelectorAll('.beat-cell');
+                    if (!cells.length) continue;
+                    var startMs = parseFloat(cells[0].getAttribute('data-time-ms'));
+                    if (!isFinite(startMs)) continue;
+                    var endMs = NaN;
+                    if (i + 1 < measureEls.length) {
+                        var nextCells = measureEls[i + 1].querySelectorAll('.beat-cell');
+                        if (nextCells.length) endMs = parseFloat(nextCells[0].getAttribute('data-time-ms'));
+                    }
+                    if (!isFinite(endMs)) {
+                        var bpm = parseFloat(root.getAttribute('data-bpm')) || 120;
+                        endMs = startMs + 60000 / Math.max(1, bpm) * cells.length;
+                    }
+                    if (ms >= startMs && ms < endMs) {
+                        found = { cells: cells, startMs: startMs, endMs: endMs };
+                        break;
+                    }
+                    if (i === measureEls.length - 1 && ms >= startMs) {
+                        found = { cells: cells, startMs: startMs, endMs: endMs };
+                        break;
+                    }
+                }
+                if (!found) return;
+                var beats = found.cells.length;
+                var p = (ms - found.startMs) / (found.endMs - found.startMs) * beats;
+                p = Math.max(0, Math.min(beats, p));
+                var index = Math.min(beats - 1, Math.floor(p));
+                var fraction = p - index;
+                var cellRect = found.cells[index].getBoundingClientRect();
+                var sheetRect = sheet.getBoundingClientRect();
+                var rowEl = found.cells[0].closest('.measure-row');
+                if (!rowEl) return;
+                var rowRect = rowEl.getBoundingClientRect();
+                playhead.style.left = (cellRect.left - sheetRect.left + cellRect.width * (fraction + 0.5)) + 'px';
+                playhead.style.top = (rowRect.top - sheetRect.top) + 'px';
+                playhead.style.height = rowRect.height + 'px';
+            }
+
+            function showPlayhead() { if (playhead) playhead.classList.add('is-visible'); }
+            function hidePlayhead() { if (playhead) playhead.classList.remove('is-visible'); }
+
             setUi('idle');
             updateProgress(0);
 
@@ -2234,11 +2359,13 @@
                 startAt = ctx.currentTime + 0.08;
                 for (var ci = 0; ci < columns.length; ci++) {
                     var c = columns[ci];
+                    if (c.t + 0.004 < startOffset) continue;
                     var nextT = ci + 1 < columns.length ? columns[ci + 1].t : c.t + 1.5;
                     var gap = nextT - c.t;
                     var dur = Math.max(0.075, Math.min(1.5, gap * 0.94));
                     var isViolin = instrument === 'violin';
                     if (isViolin) dur = Math.min(2.4, Math.max(0.18, gap * 1.06 + 0.12));
+                    var when = startAt + Math.max(0, c.t - startOffset);
                     for (var ni = 0; ni < c.notes.length; ni++) {
                         var n = c.notes[ni];
                         var targetMidi = n.midi + transpose;
@@ -2252,10 +2379,10 @@
                         var velocity = n.melody ? 0.24 : 0.14;
                         if (isViolin) {
                             // 小提琴：让音与音之间保留重叠，并叠一层轻微失谐的音色，听起来更饱满。
-                            playSample(startAt + c.t, font.buffers[best], ratio, dur, velocity * 0.82);
-                            playSample(startAt + c.t + 0.012, font.buffers[best], ratio * 1.003, dur, velocity * 0.54);
+                            playSample(when, font.buffers[best], ratio, dur, velocity * 0.82);
+                            playSample(when + 0.012, font.buffers[best], ratio * 1.003, dur, velocity * 0.54);
                         } else {
-                            playSample(startAt + c.t, font.buffers[best], ratio, dur, velocity);
+                            playSample(when, font.buffers[best], ratio, dur, velocity);
                         }
                     }
                 }
@@ -2263,10 +2390,11 @@
 
             function tick() {
                 if (!ctx) return;
-                var elapsed = ctx.currentTime - startAt;
-                if (elapsed < 0) elapsed = 0;
-                updateProgress(Math.min(total, elapsed));
-                if (elapsed >= total + 0.05) {
+                var pos = startOffset + (ctx.currentTime - startAt);
+                if (pos < startOffset) pos = startOffset;
+                position = Math.min(total, pos);
+                updateProgress(position);
+                if (position >= total) {
                     finish();
                     return;
                 }
@@ -2279,8 +2407,11 @@
                 if (ctx) { try { ctx.close(); } catch (e) { } }
                 ctx = null;
                 master = null;
+                position = 0;
+                startOffset = 0;
                 setUi('idle');
                 updateProgress(0);
+                hidePlayhead();
             }
 
             function finish() {
@@ -2289,28 +2420,38 @@
                 if (ctx) { try { ctx.close(); } catch (e) { } }
                 ctx = null;
                 master = null;
+                position = total;
+                startOffset = 0;
                 setUi('idle');
                 updateProgress(total);
+                hidePlayhead();
             }
 
             function refresh() {
-                if (ctx) stopPlayback();
+                stopPlayback();
                 loadColumns();
                 updateProgress(0);
             }
 
             async function start() {
                 if (!ctx) {
+                    if (position >= total - 0.01) {
+                        position = 0;
+                        updateProgress(0);
+                    }
                     makeContext();
                     if (ctx.state === 'suspended') await ctx.resume();
                     await loadInstrumentSamples(instrument);
                     if (!ctx) return;
+                    startOffset = position;
                     scheduleAll();
                     setUi('playing');
+                    showPlayhead();
                     rafId = requestAnimationFrame(tick);
                 } else if (ctx.state === 'suspended') {
                     await ctx.resume();
                     setUi('playing');
+                    showPlayhead();
                     rafId = requestAnimationFrame(tick);
                 }
             }
@@ -2322,7 +2463,6 @@
                         loading = true;
                         btn.disabled = true;
                         if (label) label.textContent = '加载乐器…';
-                        updateProgress(0);
                         await start();
                         loading = false;
                         btn.disabled = columns.length === 0;
@@ -2330,6 +2470,8 @@
                         await ctx.suspend();
                         if (rafId) cancelAnimationFrame(rafId);
                         rafId = 0;
+                        position = Math.max(startOffset, Math.min(total, startOffset + (ctx.currentTime - startAt)));
+                        updateProgress(position);
                         setUi('paused');
                     } else if (ctx.state === 'suspended') {
                         await start();
@@ -2342,9 +2484,117 @@
                     rafId = 0;
                     btn.disabled = columns.length === 0;
                     setUi('idle');
+                    hidePlayhead();
                     alert('播放失败：' + (err && err.message ? err.message : err));
                 }
             });
+
+            var seeking = false;
+            var seekWasPlaying = false;
+
+            function progressFraction(clientX) {
+                var rect = bar.getBoundingClientRect();
+                return rect.width > 0 ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
+            }
+
+            function previewSeek(sec) {
+                position = Math.max(0, Math.min(total, sec));
+                updateProgress(position);
+                if (position > 0 && position < total) showPlayhead();
+                else hidePlayhead();
+            }
+
+            async function commitSeek() {
+                var shouldPlay = seekWasPlaying;
+                seeking = false;
+                seekWasPlaying = false;
+                if (loading) return;
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = 0;
+                if (ctx) {
+                    try { ctx.close(); } catch (e) { }
+                    ctx = null;
+                    master = null;
+                }
+                if (shouldPlay && position < total - 0.01) {
+                    loading = true;
+                    btn.disabled = true;
+                    if (label) label.textContent = '跳转中…';
+                    try {
+                        await start();
+                    } catch (err) {
+                        if (ctx) { try { ctx.close(); } catch (e) { } }
+                        ctx = null;
+                        master = null;
+                        setUi('idle');
+                        hidePlayhead();
+                        alert('播放失败：' + (err && err.message ? err.message : err));
+                    } finally {
+                        loading = false;
+                        btn.disabled = columns.length === 0;
+                    }
+                } else {
+                    if (position <= 0.001 || position >= total - 0.01) {
+                        setUi('idle');
+                        hidePlayhead();
+                    } else {
+                        setUi('paused');
+                        showPlayhead();
+                    }
+                    updateProgress(position);
+                }
+            }
+
+            if (bar) {
+                bar.addEventListener('pointerdown', function (e) {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    if (loading || !columns.length || seeking) return;
+                    seeking = true;
+                    seekWasPlaying = !!(ctx && ctx.state === 'running');
+                    if (rafId) cancelAnimationFrame(rafId);
+                    rafId = 0;
+                    if (seekWasPlaying && ctx) {
+                        try { ctx.suspend().catch(function () { }); } catch (e) { }
+                    }
+                    try { bar.setPointerCapture(e.pointerId); } catch (e) { }
+                    e.preventDefault();
+                    previewSeek(progressFraction(e.clientX) * total);
+                });
+                bar.addEventListener('pointermove', function (e) {
+                    if (!seeking) return;
+                    e.preventDefault();
+                    previewSeek(progressFraction(e.clientX) * total);
+                });
+                bar.addEventListener('pointerup', function (e) {
+                    if (!seeking) return;
+                    try { bar.releasePointerCapture(e.pointerId); } catch (err) { }
+                    previewSeek(progressFraction(e.clientX) * total);
+                    commitSeek();
+                });
+                bar.addEventListener('pointercancel', function () {
+                    if (seeking) commitSeek();
+                });
+                bar.addEventListener('keydown', function (e) {
+                    if (loading || !columns.length || seeking) return;
+                    var newPos = position;
+                    var step = e.shiftKey ? 10 : 5;
+                    if (e.key === 'ArrowLeft') newPos = Math.max(0, position - step);
+                    else if (e.key === 'ArrowRight') newPos = Math.min(total, position + step);
+                    else if (e.key === 'Home') newPos = 0;
+                    else if (e.key === 'End') newPos = total;
+                    else return;
+                    e.preventDefault();
+                    seekWasPlaying = !!(ctx && ctx.state === 'running');
+                    if (seekWasPlaying && ctx) {
+                        try { ctx.suspend().catch(function () { }); } catch (err) { }
+                    }
+                    if (rafId) cancelAnimationFrame(rafId);
+                    rafId = 0;
+                    seeking = true;
+                    previewSeek(newPos);
+                    commitSeek();
+                });
+            }
 
             if (volumeInput) {
                 var savedVolume = null;
@@ -2798,6 +3048,8 @@
 
                 // 谱面内容只复制 .sheet-paper，不包含编辑表单和按钮。
                 var clone = paper.cloneNode(true);
+                var clonePlayhead = clone.querySelector('.score-playhead');
+                if (clonePlayhead) clonePlayhead.remove();
                 clone.style.width = width + 'px';
                 clone.style.maxWidth = 'none';
                 clone.style.margin = '0';
