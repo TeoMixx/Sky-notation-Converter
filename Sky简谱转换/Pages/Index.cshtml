@@ -1305,6 +1305,58 @@
         color: #fca5a5;
     }
 
+    .note-keypad {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        max-width: 500px;
+        margin-top: 12px;
+    }
+
+    .note-key-row {
+        display: grid;
+        grid-template-columns: 30px repeat(7, minmax(0, 1fr));
+        align-items: center;
+        gap: 4px;
+    }
+
+    .note-key-row-label {
+        color: var(--app-faint);
+        font-size: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .note-key {
+        height: 31px;
+        padding: 0;
+        border: 1px solid var(--app-border);
+        border-radius: 7px;
+        background: var(--app-surface-soft);
+        color: var(--app-text-soft);
+        font-size: 12px;
+        font-weight: 650;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+        .note-key:hover {
+            border-color: var(--app-accent);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+        }
+
+        .note-key:active {
+            transform: translateY(1px);
+        }
+
+    .note-key-hint {
+        margin-top: 8px;
+        color: var(--app-muted);
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
     .score-editor-foot {
         display: flex;
         align-items: center;
@@ -1855,6 +1907,33 @@
                             <button type="button" class="btn editor-btn" id="addNoteBtn">添加音符</button>
                         </div>
                     </div>
+                    <div class="note-keypad" id="noteKeypad" role="group" aria-label="十五键快捷输入">
+                        <div class="note-key-row">
+                            <span class="note-key-row-label">低音</span>
+                            <button type="button" class="note-key" data-pitch="1" data-octave="-1">1</button>
+                            <button type="button" class="note-key" data-pitch="2" data-octave="-1">2</button>
+                            <button type="button" class="note-key" data-pitch="3" data-octave="-1">3</button>
+                            <button type="button" class="note-key" data-pitch="4" data-octave="-1">4</button>
+                            <button type="button" class="note-key" data-pitch="5" data-octave="-1">5</button>
+                            <button type="button" class="note-key" data-pitch="6" data-octave="-1">6</button>
+                            <button type="button" class="note-key" data-pitch="7" data-octave="-1">7</button>
+                        </div>
+                        <div class="note-key-row">
+                            <span class="note-key-row-label">中音</span>
+                            <button type="button" class="note-key" data-pitch="1" data-octave="0">1</button>
+                            <button type="button" class="note-key" data-pitch="2" data-octave="0">2</button>
+                            <button type="button" class="note-key" data-pitch="3" data-octave="0">3</button>
+                            <button type="button" class="note-key" data-pitch="4" data-octave="0">4</button>
+                            <button type="button" class="note-key" data-pitch="5" data-octave="0">5</button>
+                            <button type="button" class="note-key" data-pitch="6" data-octave="0">6</button>
+                            <button type="button" class="note-key" data-pitch="7" data-octave="0">7</button>
+                        </div>
+                        <div class="note-key-row">
+                            <span class="note-key-row-label">高音</span>
+                            <button type="button" class="note-key" data-pitch="1" data-octave="1">1</button>
+                        </div>
+                    </div>
+                    <div class="note-key-hint">电脑键盘：按 1–7 一次是低音，快速再按同一个键是中音；1 按三次是高音 1。先点音符改它，或点拍位后按数字添加。</div>
                     <div class="score-editor-foot">
                         <button type="button" class="btn btn-apply-edits" id="saveEditsBtn">保存并重新生成</button>
                         <span class="editor-dirty" id="editorDirty" aria-live="polite">尚未修改</span>
@@ -2277,6 +2356,10 @@
             var savingEdits = false;
             var selectedNote = null;
             var targetCell = null;
+            var keypad = document.getElementById('noteKeypad');
+            var lastKey = '';
+            var lastKeyAt = 0;
+            var repeatCount = 0;
 
             function midiFrom(pitch, octave) {
                 var degree = parseInt(pitch, 10);
@@ -2420,6 +2503,75 @@
                 if (window.SkyScorePlayback) window.SkyScorePlayback.refresh();
             }
 
+            function addNoteAtTarget(pitch, octave) {
+                if (!targetCell) return false;
+                if (!allowed(pitch, octave)) {
+                    alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
+                    return false;
+                }
+                var cell = targetCell;
+                var firstCol = cell.querySelector('.note-col');
+                var time = firstCol ? firstCol.getAttribute('data-time-ms') : cell.getAttribute('data-time-ms');
+                if (!time) {
+                    alert('这个位置无法添加音符。');
+                    return false;
+                }
+                var newNote = createNoteElement(pitch, octave);
+                if (firstCol) {
+                    firstCol.appendChild(newNote);
+                    normalizeColumn(firstCol);
+                } else {
+                    var slotNotes = document.createElement('div');
+                    slotNotes.className = 'slot-notes';
+                    var col = document.createElement('div');
+                    col.className = 'note-col';
+                    col.setAttribute('data-time-ms', time);
+                    col.appendChild(newNote);
+                    slotNotes.appendChild(col);
+                    cell.appendChild(slotNotes);
+                    refreshCell(cell);
+                }
+                clearTargetCell();
+                recalcRows();
+                markDirty();
+                selectNote(newNote);
+                setStatus('已添加 ' + octaveName(octave) + ' ' + pitch + '。可以继续编辑，或保存并重新生成。');
+                return true;
+            }
+
+            function useNoteKey(pitch, octave) {
+                if (selectedNote) {
+                    applyNoteToElement(selectedNote, pitch, octave);
+                    normalizeColumn(selectedNote.closest('.note-col'));
+                    recalcRows();
+                    markDirty();
+                    if (pitchSel) pitchSel.value = String(pitch);
+                    if (octaveSel) octaveSel.value = String(octave);
+                    setStatus('已改为 ' + octaveName(octave) + ' ' + pitch + '。继续按数字可修改，或保存并重新生成。');
+                    return true;
+                }
+                if (targetCell) {
+                    return addNoteAtTarget(pitch, octave);
+                }
+                if (pitchSel) pitchSel.value = String(pitch);
+                if (octaveSel) octaveSel.value = String(octave);
+                setStatus('已选择 ' + octaveName(octave) + ' ' + pitch + '，点击音符修改或点击拍位添加。');
+                return false;
+            }
+
+            function nextKeyboardKey(digit) {
+                var now = Date.now();
+                if (digit === lastKey && now - lastKeyAt < 520) repeatCount++;
+                else { lastKey = digit; repeatCount = 0; }
+                lastKeyAt = now;
+                var cycle = digit === '1' ? 3 : 2;
+                var index = repeatCount % cycle;
+                return {
+                    pitch: parseInt(digit, 10),
+                    octave: index === 0 ? -1 : index === 1 ? 0 : 1
+                };
+            }
+
             editBtn.addEventListener('click', function () {
                 if (editing) return;
                 if (window.SkyScorePlayback) window.SkyScorePlayback.stop();
@@ -2428,12 +2580,16 @@
                 paper.classList.add('editing');
                 editBtn.disabled = true;
                 editBtn.textContent = '编辑中…';
+                lastKey = '';
+                repeatCount = 0;
                 setStatus('点击谱面上的音符进行修改或删除，或点击拍位添加音符。');
                 updateButtons();
             });
 
             paper.addEventListener('click', function (e) {
                 if (!editing) return;
+                lastKey = '';
+                repeatCount = 0;
                 var note = e.target.closest ? e.target.closest('.melody-note, .acc-note') : null;
                 if (note && paper.contains(note)) {
                     e.preventDefault();
@@ -2491,43 +2647,34 @@
 
             if (addBtn) {
                 addBtn.addEventListener('click', function () {
-                    if (!targetCell) return;
                     var pitch = parseInt(pitchSel.value, 10) || 1;
                     var octave = parseInt(octaveSel.value, 10);
                     if (isNaN(octave)) octave = 0;
-                    if (!allowed(pitch, octave)) {
-                        alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
-                        return;
-                    }
-                    var cell = targetCell;
-                    var firstCol = cell.querySelector('.note-col');
-                    var time = firstCol ? firstCol.getAttribute('data-time-ms') : cell.getAttribute('data-time-ms');
-                    if (!time) {
-                        alert('这个位置无法添加音符。');
-                        return;
-                    }
-                    var newNote = createNoteElement(pitch, octave);
-                    if (firstCol) {
-                        firstCol.appendChild(newNote);
-                        normalizeColumn(firstCol);
-                    } else {
-                        var slotNotes = document.createElement('div');
-                        slotNotes.className = 'slot-notes';
-                        var col = document.createElement('div');
-                        col.className = 'note-col';
-                        col.setAttribute('data-time-ms', time);
-                        col.appendChild(newNote);
-                        slotNotes.appendChild(col);
-                        cell.appendChild(slotNotes);
-                        refreshCell(cell);
-                    }
-                    clearTargetCell();
-                    recalcRows();
-                    markDirty();
-                    selectNote(newNote);
-                    setStatus('已添加音符。可以继续编辑，或保存并重新生成。');
+                    addNoteAtTarget(pitch, octave);
                 });
             }
+
+            if (keypad) {
+                keypad.addEventListener('click', function (e) {
+                    var btn = e.target.closest ? e.target.closest('.note-key') : null;
+                    if (!btn) return;
+                    e.preventDefault();
+                    lastKey = '';
+                    repeatCount = 0;
+                    useNoteKey(parseInt(btn.getAttribute('data-pitch'), 10), parseInt(btn.getAttribute('data-octave'), 10));
+                });
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (!editing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+                var target = e.target;
+                var tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+                if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) return;
+                if (e.key.length !== 1 || e.key < '1' || e.key > '7') return;
+                e.preventDefault();
+                var key = nextKeyboardKey(e.key);
+                useNoteKey(key.pitch, key.octave);
+            });
 
             if (saveBtn) {
                 saveBtn.addEventListener('click', function () {
