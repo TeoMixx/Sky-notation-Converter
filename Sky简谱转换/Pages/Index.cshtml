@@ -2365,11 +2365,18 @@
                             </div>
                             <div class="field field-full">
                                 <label asp-for="BackgroundImage" class="form-label">背景图片 <span class="label-hint">可选，≤ 5MB</span></label>
-                                <input asp-for="BackgroundImage" type="file" accept="image/*" class="form-control" />
+                                <input asp-for="BackgroundImage" type="file" accept="image/*" class="file-drop-input" />
+                                <label for="BackgroundImage" class="file-drop">
+                                    <span class="file-drop-icon" aria-hidden="true">↑</span>
+                                    <span class="file-drop-copy">
+                                        <span class="file-drop-title" id="backgroundFileDropTitle">点击选择背景图片</span>
+                                        <span class="file-drop-hint" id="backgroundFileDropHint">图片 · 点击浏览</span>
+                                    </span>
+                                </label>
                             </div>
                         </div>
                         <div class="file-actions">
-                            <button type="button" class="text-button" onclick="document.getElementById('BackgroundImage').value='';">取消已选背景图</button>
+                            <button type="button" class="text-button" id="clearBackgroundFileBtn">取消已选背景图</button>
                             @if (Model.HasRetainedBackground)
                             {
                                 <span class="form-text m-0">已保留背景图。</span>
@@ -3900,15 +3907,36 @@
 
             // 选择新背景图后先在当前谱面上即时预览（点“生成谱面”后才会保存/复用）
             var bgFile = document.getElementById('BackgroundImage');
+            var bgFileTitle = document.getElementById('backgroundFileDropTitle');
+            var bgFileHint = document.getElementById('backgroundFileDropHint');
+            var bgClearBtn = document.getElementById('clearBackgroundFileBtn');
+
+            function resetBackgroundFileLabel() {
+                if (bgFileTitle) bgFileTitle.textContent = '点击选择背景图片';
+                if (bgFileHint) bgFileHint.textContent = '图片 · 点击浏览';
+            }
+
             if (bgFile) {
                 bgFile.addEventListener('change', function () {
                     var f = bgFile.files && bgFile.files[0];
-                    if (!f || !paper || f.type.indexOf('image/') !== 0) return;
+                    if (!f) {
+                        resetBackgroundFileLabel();
+                        return;
+                    }
+                    if (bgFileTitle) bgFileTitle.textContent = f.name;
+                    if (bgFileHint) bgFileHint.textContent = f.type.indexOf('image/') === 0 ? '已选择 · 点击可更换' : '请选择图片文件';
+                    if (!paper || f.type.indexOf('image/') !== 0) return;
                     var reader = new FileReader();
                     reader.onload = function (e) {
                         paper.style.setProperty('--bg-image', "url('" + e.target.result + "')");
                     };
                     reader.readAsDataURL(f);
+                });
+            }
+            if (bgClearBtn) {
+                bgClearBtn.addEventListener('click', function () {
+                    if (bgFile) bgFile.value = '';
+                    resetBackgroundFileLabel();
                 });
             }
         })();
