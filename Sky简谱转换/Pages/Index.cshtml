@@ -926,6 +926,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 14px;
         padding: 10px 14px;
@@ -975,6 +976,97 @@
         flex: 0 0 auto;
         gap: 8px;
     }
+
+    .playback-bar {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: center;
+        gap: 10px;
+        padding-top: 10px;
+        border-top: 1px solid var(--app-border);
+    }
+
+    .play-score-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        flex: 0 0 auto;
+        padding: 7px 13px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 999px;
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+        font-size: 12.5px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+        .play-score-btn:hover {
+            border-color: var(--app-accent);
+            color: var(--app-accent);
+        }
+
+        .play-score-btn.is-playing {
+            border-color: var(--app-accent);
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+        }
+
+    .play-glyph {
+        display: inline-block;
+        min-width: 10px;
+        font-size: 10px;
+        line-height: 1;
+        text-align: center;
+    }
+
+    .playback-progress {
+        flex: 1 1 90px;
+        min-width: 60px;
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e5e7eb;
+    }
+
+    html.night-mode .playback-progress {
+        background: #263244;
+    }
+
+    .playback-progress-fill {
+        display: block;
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--app-accent);
+    }
+
+    .playback-time {
+        flex: 0 0 auto;
+        color: var(--app-muted);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .playback-volume {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 6px;
+        margin: 0;
+        color: var(--app-faint);
+        font-size: 11.5px;
+        white-space: nowrap;
+    }
+
+        .playback-volume input {
+            width: 74px;
+            height: 4px;
+            margin: 0;
+            accent-color: var(--app-accent);
+            cursor: pointer;
+        }
 
     .btn-export,
     .btn-print {
@@ -1127,6 +1219,18 @@
             .preview-actions .btn {
                 flex: 1 1 0;
             }
+
+        .playback-bar {
+            gap: 8px;
+        }
+
+        .playback-volume span {
+            display: none;
+        }
+
+        .playback-volume input {
+            width: 54px;
+        }
 
         .preview-stats {
             display: none;
@@ -1389,7 +1493,9 @@
 
             @if (Model.Sheet != null)
             {
-                <div class="preview-toolbar no-print">
+                <div class="preview-toolbar no-print" id="playbackControls"
+                     data-bpm="@Model.Sheet.Bpm.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                     data-key-signature="@Model.KeySignatureText">
                     <div class="preview-label">
                         <span class="preview-dot" aria-hidden="true"></span>
                         <span>谱面预览</span>
@@ -1398,6 +1504,20 @@
                     <div class="preview-actions">
                         <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
                         <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
+                    </div>
+                    <div class="playback-bar" aria-label="谱面播放">
+                        <button type="button" class="play-score-btn" id="playScoreBtn" aria-pressed="false" title="根据当前谱面的音高与节奏合成播放">
+                            <span class="play-glyph" id="playScoreGlyph" aria-hidden="true">▶</span>
+                            <span id="playScoreLabel">播放谱面</span>
+                        </button>
+                        <div class="playback-progress" id="playbackProgress" role="progressbar" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <span class="playback-progress-fill" id="playbackProgressFill"></span>
+                        </div>
+                        <span class="playback-time" id="playbackTime">0:00 / 0:00</span>
+                        <label class="playback-volume" for="playbackVolume">
+                            <span>音量</span>
+                            <input type="range" id="playbackVolume" min="0" max="100" step="1" value="70" aria-label="播放音量" />
+                        </label>
                     </div>
                 </div>
 
@@ -1444,11 +1564,11 @@
                                                         <div class="slot-notes">
                                                             @foreach (var col in cols)
                                                             {
-                                                                <div class="note-col @(col.IsThirtySecond ? "is-32" : "")">
-                                                                    <div class="melody-note jp-note @col.Melody.DotClass">@col.Melody.Pitch</div>
+                                                                <div class="note-col @(col.IsThirtySecond ? "is-32" : "")" data-time-ms="@col.TimeMs.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)">
+                                                                    <div class="melody-note jp-note @col.Melody.DotClass" data-midi="@col.Melody.Midi">@col.Melody.Pitch</div>
                                                                     @foreach (var acc in col.Accompaniment)
                                                                     {
-                                                                        <div class="acc-note jp-note @acc.DotClass">@acc.Pitch</div>
+                                                                        <div class="acc-note jp-note @acc.DotClass" data-midi="@acc.Midi">@acc.Pitch</div>
                                                                     }
                                                                 </div>
                                                             }
@@ -1469,6 +1589,217 @@
 </div>
 @section Scripts {
     <script>
+        // 播放谱面：用页面上的音符与时间数据，通过 Web Audio API 合成音乐。
+        (function () {
+            var root = document.getElementById('playbackControls');
+            var btn = document.getElementById('playScoreBtn');
+            if (!root || !btn) return;
+
+            var glyph = document.getElementById('playScoreGlyph');
+            var label = document.getElementById('playScoreLabel');
+            var fill = document.getElementById('playbackProgressFill');
+            var bar = document.getElementById('playbackProgress');
+            var timeLabel = document.getElementById('playbackTime');
+            var volumeInput = document.getElementById('playbackVolume');
+
+            var columns = [];
+            var colEls = document.querySelectorAll('.sheet-paper .note-col');
+            for (var ci = 0; ci < colEls.length; ci++) {
+                var colEl = colEls[ci];
+                var tMs = parseFloat(colEl.getAttribute('data-time-ms'));
+                if (!isFinite(tMs)) continue;
+                var noteEls = colEl.querySelectorAll('.melody-note, .acc-note');
+                var column = { t: Math.max(0, tMs) / 1000, notes: [] };
+                for (var ni = 0; ni < noteEls.length; ni++) {
+                    var ne = noteEls[ni];
+                    var midi = parseInt(ne.getAttribute('data-midi'), 10);
+                    if (!isFinite(midi)) continue;
+                    column.notes.push({ midi: midi, melody: ne.classList.contains('melody-note') });
+                }
+                if (column.notes.length) columns.push(column);
+            }
+            columns.sort(function (a, b) { return a.t - b.t; });
+            if (!columns.length) { btn.disabled = true; return; }
+
+            var total = columns[columns.length - 1].t + 0.9;
+
+            function formatTime(sec) {
+                sec = Math.max(0, Math.floor(sec));
+                return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+            }
+
+            function keyOffset(text) {
+                var m = /1\s*=\s*([A-Ga-g])\s*([#♯b♭]?)/.exec(text || '');
+                if (!m) return 0;
+                var offsets = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+                var value = offsets[m[1].toUpperCase()];
+                if (value === undefined) return 0;
+                if (m[2] === '#' || m[2] === '♯') value += 1;
+                else if (m[2] === 'b' || m[2] === '♭') value -= 1;
+                return value;
+            }
+            var transpose = keyOffset(root.getAttribute('data-key-signature') || '');
+
+            var ctx = null;
+            var master = null;
+            var startAt = 0;
+            var rafId = 0;
+            var volume = volumeInput ? Math.max(0, Math.min(1, (parseInt(volumeInput.value, 10) || 70) / 100)) : 0.7;
+
+            function setUi(state) {
+                root.dataset.playbackState = state;
+                if (state === 'playing') {
+                    btn.classList.add('is-playing');
+                    btn.setAttribute('aria-pressed', 'true');
+                    if (glyph) glyph.textContent = '❚❚';
+                    if (label) label.textContent = '暂停';
+                } else if (state === 'paused') {
+                    btn.classList.remove('is-playing');
+                    btn.setAttribute('aria-pressed', 'false');
+                    if (glyph) glyph.textContent = '▶';
+                    if (label) label.textContent = '继续播放';
+                } else {
+                    btn.classList.remove('is-playing');
+                    btn.setAttribute('aria-pressed', 'false');
+                    if (glyph) glyph.textContent = '▶';
+                    if (label) label.textContent = '播放谱面';
+                }
+            }
+
+            function updateProgress(sec) {
+                var p = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
+                if (fill) fill.style.width = (p * 100).toFixed(2) + '%';
+                if (bar) bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+                if (timeLabel) timeLabel.textContent = formatTime(sec) + ' / ' + formatTime(total);
+            }
+            setUi('idle');
+            updateProgress(0);
+
+            function makeContext() {
+                var AudioCtor = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtor) throw new Error('此浏览器不支持音频播放');
+                ctx = new AudioCtor();
+                master = ctx.createGain();
+                master.gain.value = volume * 0.82;
+                master.connect(ctx.destination);
+            }
+
+            function playTone(when, freq, dur, velocity, isMelody) {
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.type = isMelody ? 'sine' : 'triangle';
+                osc.frequency.value = freq;
+                osc.connect(gain);
+                gain.connect(master);
+                gain.gain.setValueAtTime(0.0001, when);
+                gain.gain.exponentialRampToValueAtTime(velocity, when + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+                osc.start(when);
+                osc.stop(when + dur + 0.03);
+
+                if (isMelody) {
+                    // 轻微的高八度泛音，让音色更接近柔和的光遇琴音。
+                    var overtone = ctx.createOscillator();
+                    var overtoneGain = ctx.createGain();
+                    overtone.type = 'sine';
+                    overtone.frequency.value = freq * 2;
+                    overtone.connect(overtoneGain);
+                    overtoneGain.connect(master);
+                    overtoneGain.gain.setValueAtTime(0.0001, when);
+                    overtoneGain.gain.exponentialRampToValueAtTime(velocity * 0.13, when + 0.014);
+                    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur * 0.7));
+                    overtone.start(when);
+                    overtone.stop(when + dur + 0.03);
+                }
+            }
+
+            function scheduleAll() {
+                startAt = ctx.currentTime + 0.08;
+                for (var ci = 0; ci < columns.length; ci++) {
+                    var c = columns[ci];
+                    var nextT = ci + 1 < columns.length ? columns[ci + 1].t : c.t + 0.9;
+                    var dur = Math.max(0.075, Math.min(1.5, (nextT - c.t) * 0.94));
+                    for (var ni = 0; ni < c.notes.length; ni++) {
+                        var n = c.notes[ni];
+                        var freq = 440 * Math.pow(2, (n.midi + transpose - 69) / 12);
+                        var velocity = n.melody ? 0.2 : 0.11;
+                        playTone(startAt + c.t, freq, dur, velocity, n.melody);
+                    }
+                }
+            }
+
+            function tick() {
+                if (!ctx) return;
+                var elapsed = ctx.currentTime - startAt;
+                if (elapsed < 0) elapsed = 0;
+                updateProgress(Math.min(total, elapsed));
+                if (elapsed >= total + 0.05) {
+                    finish();
+                    return;
+                }
+                if (ctx.state === 'running') rafId = requestAnimationFrame(tick);
+            }
+
+            function finish() {
+                if (rafId) cancelAnimationFrame(rafId);
+                rafId = 0;
+                if (ctx) { try { ctx.close(); } catch (e) { } }
+                ctx = null;
+                master = null;
+                setUi('idle');
+                updateProgress(total);
+            }
+
+            async function start() {
+                if (!ctx) {
+                    makeContext();
+                    if (ctx.state === 'suspended') await ctx.resume();
+                    scheduleAll();
+                    setUi('playing');
+                    rafId = requestAnimationFrame(tick);
+                } else if (ctx.state === 'suspended') {
+                    await ctx.resume();
+                    setUi('playing');
+                    rafId = requestAnimationFrame(tick);
+                }
+            }
+
+            btn.addEventListener('click', async function () {
+                try {
+                    if (!ctx) {
+                        updateProgress(0);
+                        await start();
+                    } else if (ctx.state === 'running') {
+                        await ctx.suspend();
+                        if (rafId) cancelAnimationFrame(rafId);
+                        rafId = 0;
+                        setUi('paused');
+                    } else if (ctx.state === 'suspended') {
+                        await start();
+                    }
+                } catch (err) {
+                    if (ctx) { try { ctx.close(); } catch (e) { } }
+                    ctx = null;
+                    master = null;
+                    rafId = 0;
+                    setUi('idle');
+                    alert('播放失败：' + (err && err.message ? err.message : err));
+                }
+            });
+
+            if (volumeInput) {
+                var savedVolume = null;
+                try { savedVolume = localStorage.getItem('sky-playback-volume'); } catch (e) { }
+                if (savedVolume !== null) volumeInput.value = savedVolume;
+                volume = Math.max(0, Math.min(1, (parseInt(volumeInput.value, 10) || 70) / 100));
+                volumeInput.addEventListener('input', function () {
+                    volume = Math.max(0, Math.min(1, (parseInt(volumeInput.value, 10) || 0) / 100));
+                    if (master) master.gain.value = volume * 0.82;
+                    try { localStorage.setItem('sky-playback-volume', volumeInput.value); } catch (e) { }
+                });
+            }
+        })();
+
         // 导出 JPEG：用浏览器原生的 SVG foreignObject 渲染整张谱面。
         // 比逐元素模拟渲染的 html2canvas 快很多，长谱面也能正常导出。
         (function () {

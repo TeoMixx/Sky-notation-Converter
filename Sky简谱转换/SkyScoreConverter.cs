@@ -16,6 +16,9 @@ public class JianpuNote
     /// <summary>整体音高排序权重，越大音越高。</summary>
     public int Rank { get; }
 
+    /// <summary>C 大调下的 MIDI 音高，供浏览器合成播放使用。</summary>
+    public int Midi { get; }
+
     /// <summary>数字上方小点的个数：低音 0 个，中音 1 个，高音 2 个。</summary>
     public int Dots => Math.Max(0, Octave + 1);
 
@@ -26,6 +29,18 @@ public class JianpuNote
         Pitch = pitch;
         Octave = octave;
         Rank = int.TryParse(pitch, out var p) ? (octave + 1) * 7 + p : 0;
+        int degree = int.TryParse(pitch, out var d) && d >= 1 && d <= 7 ? d : 1;
+        int semitone = degree switch
+        {
+            1 => 0,
+            2 => 2,
+            3 => 4,
+            4 => 5,
+            5 => 7,
+            6 => 9,
+            _ => 11
+        };
+        Midi = 60 + (octave + 1) * 12 + semitone;
     }
 }
 
@@ -36,6 +51,9 @@ public class ScoreColumn
     public string Lyric { get; set; } = "";
     /// <summary>该列在小节内的格子序号（0 = 第一格）。</summary>
     public int Slot { get; set; }
+
+    /// <summary>相对第一个音符的原始时间（毫秒），供播放时精确计算 32 分音符等细分节奏。</summary>
+    public double TimeMs { get; set; }
 
     /// <summary>小节内的原始 bit 偏移；同一格里先后发生的多个音按它排序。</summary>
     public int Order { get; set; }
@@ -234,7 +252,8 @@ public class SkyScoreConverter
             int slot = (int)((long)bitOffset * slotsPerMeasure / measureBits);
             slot = Math.Clamp(slot, 0, slotsPerMeasure - 1);
 
-            AddColumn(measureBuckets, measureIdx, slot, groupedItems[i].Value, order++,
+            double relativeTimeMs = Math.Max(0, groupedItems[i].Key - startTime);
+            AddColumn(measureBuckets, measureIdx, slot, groupedItems[i].Value, order++, relativeTimeMs,
                 isThirtySecond[i], thirtySecondGroupSize[i], thirtySecondPosition[i]);
         }
 
@@ -269,7 +288,7 @@ public class SkyScoreConverter
 
     private static void AddColumn(
         SortedDictionary<int, List<ScoreColumn>> buckets,
-        int measureIdx, int slot, List<JianpuNote> notes, int order,
+        int measureIdx, int slot, List<JianpuNote> notes, int order, double timeMs,
         bool isThirtySecond = false, int thirtySecondGroupSize = 0, int thirtySecondPosition = 0)
     {
         if (!buckets.TryGetValue(measureIdx, out var cols))
@@ -285,6 +304,7 @@ public class SkyScoreConverter
             // 伴奏从上到下按音高从高到低排列（与参考谱面一致）。
             Accompaniment = ordered.Skip(1).ToList(),
             Slot = slot,
+            TimeMs = timeMs,
             Order = order,
             IsThirtySecond = isThirtySecond,
             ThirtySecondGroupSize = thirtySecondGroupSize,
