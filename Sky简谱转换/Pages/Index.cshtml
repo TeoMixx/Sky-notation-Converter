@@ -2486,7 +2486,15 @@
                 ctx = new AudioCtor();
                 master = ctx.createGain();
                 master.gain.value = volume * 0.82;
-                master.connect(ctx.destination);
+                // 延音重叠后音符会叠在一起，用温和的压缩防止音量突然冲高。
+                var dynamics = ctx.createDynamicsCompressor();
+                dynamics.threshold.value = -18;
+                dynamics.knee.value = 18;
+                dynamics.ratio.value = 5;
+                dynamics.attack.value = 0.003;
+                dynamics.release.value = 0.25;
+                master.connect(dynamics);
+                dynamics.connect(ctx.destination);
 
                 // 轻微的空间回声：低通后的短延迟反馈，让声音不再那么干。
                 var echoDelay = ctx.createDelay(1.0);
@@ -2498,7 +2506,7 @@
                 echoFeedback.gain.value = 0.42;
                 var echoWet = ctx.createGain();
                 echoWet.gain.value = 0.24;
-                master.connect(echoDelay);
+                dynamics.connect(echoDelay);
                 echoDelay.connect(echoTone);
                 echoTone.connect(echoWet);
                 echoWet.connect(ctx.destination);
@@ -2566,9 +2574,10 @@
                     if (c.t + 0.004 < startOffset) continue;
                     var nextT = ci + 1 < columns.length ? columns[ci + 1].t : c.t + 1.5;
                     var gap = nextT - c.t;
-                    var dur = Math.max(0.075, Math.min(1.5, gap * 0.94));
                     var isViolin = instrument === 'violin';
-                    if (isViolin) dur = Math.min(2.4, Math.max(0.18, gap * 1.06 + 0.12));
+                    var releaseTail = instrument === 'piano' ? 0.8
+                        : instrument === 'guitar' ? 0.4
+                        : instrument === 'kalimba' ? 0.5 : 0.55;
                     var when = startAt + Math.max(0, c.t - startOffset);
                     for (var ni = 0; ni < c.notes.length; ni++) {
                         var n = c.notes[ni];
@@ -2581,12 +2590,18 @@
                         }
                         var ratio = Math.pow(2, (targetMidi - best) / 12);
                         var velocity = n.melody ? 0.24 : 0.14;
+                        var sample = font.buffers[best];
+                        var ring = gap + releaseTail;
+                        if (isViolin) ring = Math.max(0.6, ring);
+                        else ring = Math.max(0.18, ring);
+                        if (isViolin) ring = Math.min(ring, 2.8);
+                        var dur = Math.min(sample.buffer.duration, ring);
                         if (isViolin) {
                             // 小提琴：让音与音之间保留重叠，并叠一层轻微失谐的音色，听起来更饱满。
-                            playSample(when, font.buffers[best], ratio, dur, velocity * 0.82);
-                            playSample(when + 0.012, font.buffers[best], ratio * 1.003, dur, velocity * 0.54);
+                            playSample(when, sample, ratio, dur, velocity * 0.82);
+                            playSample(when + 0.012, sample, ratio * 1.003, dur, velocity * 0.54);
                         } else {
-                            playSample(when, font.buffers[best], ratio, dur, velocity);
+                            playSample(when, sample, ratio, dur, velocity);
                         }
                     }
                 }
