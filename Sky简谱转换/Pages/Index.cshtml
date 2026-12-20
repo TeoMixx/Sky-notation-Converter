@@ -1493,6 +1493,139 @@
             background: rgba(217, 119, 6, .13);
             box-shadow: inset 0 0 0 1px rgba(217, 119, 6, .5);
         }
+    /* 播放时的 Sky 15 键反馈键盘（浮在页面底部，只在播放/暂停时出现） */
+    .sky-pad-dock {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        z-index: 60;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px 12px;
+        border: 1px solid var(--app-border);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, .92);
+        box-shadow: 0 24px 70px -24px rgba(15, 23, 42, .5);
+        transform: translateX(-50%);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        pointer-events: none;
+        user-select: none;
+    }
+
+        .sky-pad-dock[hidden] {
+            display: none;
+        }
+
+    html.night-mode .sky-pad-dock {
+        background: rgba(12, 17, 25, .93);
+        border-color: var(--app-border);
+        box-shadow: 0 24px 70px -24px rgba(0, 0, 0, .9);
+    }
+
+    .sky-pad-caption {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0 2px;
+        color: var(--app-muted);
+        font-size: 11px;
+        font-weight: 650;
+    }
+
+    .sky-pad-caption-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--app-accent);
+        box-shadow: 0 0 0 3px var(--app-accent-soft);
+    }
+
+    .sky-pad-caption-right {
+        margin-left: auto;
+        color: var(--app-faint);
+        font-size: 10px;
+        font-weight: 600;
+    }
+
+    .sky-pad {
+        --pad-key: clamp(32px, 5.5vw, 44px);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .sky-pad-row {
+        display: grid;
+        grid-template-columns: repeat(5, var(--pad-key));
+        gap: 5px;
+    }
+
+    .sky-key {
+        display: grid;
+        place-items: center;
+        width: var(--pad-key);
+        height: var(--pad-key);
+        border: 1.5px solid var(--app-border-strong);
+        border-radius: 11px;
+        background: var(--app-surface-soft);
+        color: var(--app-text-soft);
+        transition: background-color .12s ease, border-color .12s ease, box-shadow .12s ease, transform .12s ease, color .12s ease;
+    }
+
+    .sky-key-shape {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 66%;
+        height: 66%;
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+    }
+
+    .sky-key.icon-dm .sky-key-shape,
+    .sky-key.icon-dmcr .sky-key-shape {
+        width: 54%;
+        height: 54%;
+        border-radius: 14%;
+        transform: rotate(45deg);
+    }
+
+    .sky-key.icon-dm .sky-key-number,
+    .sky-key.icon-dmcr .sky-key-number {
+        transform: rotate(-45deg);
+    }
+
+    .sky-key.icon-dmcr .sky-key-shape::after {
+        content: "";
+        position: absolute;
+        inset: 13%;
+        border: 1.2px solid currentColor;
+        border-radius: 50%;
+    }
+
+    .sky-key-number {
+        z-index: 1;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .sky-key.is-lit {
+        border-color: #fbbf24;
+        background: #fbbf24;
+        color: #20150a;
+        box-shadow: 0 0 0 2px rgba(251, 191, 36, .24), 0 0 24px rgba(251, 191, 36, .55);
+        transform: translateY(-1.5px) scale(1.035);
+    }
+
+    html.night-mode .sky-key.is-lit {
+        border-color: #fde68a;
+        box-shadow: 0 0 0 2px rgba(251, 191, 36, .18), 0 0 28px rgba(251, 191, 36, .55);
+    }
+
     /* ============================================================
        Responsive: tablet first, then phone
        ============================================================ */
@@ -2092,6 +2225,37 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="sky-pad-dock no-print" id="skyPadDock" hidden aria-hidden="true">
+                    <div class="sky-pad-caption">
+                        <span class="sky-pad-caption-dot"></span>
+                        <span>演奏键位</span>
+                        <span class="sky-pad-caption-right" id="skyPadInstrument">钢琴</span>
+                    </div>
+                    <div class="sky-pad" id="skyPad">
+                        <div class="sky-pad-row">
+                            <div class="sky-key icon-dmcr" data-pad-midi="60"><span class="sky-key-shape"><span class="sky-key-number jp-note">1</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="62"><span class="sky-key-shape"><span class="sky-key-number jp-note">2</span></span></div>
+                            <div class="sky-key icon-cr" data-pad-midi="64"><span class="sky-key-shape"><span class="sky-key-number jp-note">3</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="65"><span class="sky-key-shape"><span class="sky-key-number jp-note">4</span></span></div>
+                            <div class="sky-key icon-cr" data-pad-midi="67"><span class="sky-key-shape"><span class="sky-key-number jp-note">5</span></span></div>
+                        </div>
+                        <div class="sky-pad-row">
+                            <div class="sky-key icon-cr" data-pad-midi="69"><span class="sky-key-shape"><span class="sky-key-number jp-note">6</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="71"><span class="sky-key-shape"><span class="sky-key-number jp-note">7</span></span></div>
+                            <div class="sky-key icon-dmcr" data-pad-midi="72"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">1</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="74"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">2</span></span></div>
+                            <div class="sky-key icon-cr" data-pad-midi="76"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">3</span></span></div>
+                        </div>
+                        <div class="sky-pad-row">
+                            <div class="sky-key icon-cr" data-pad-midi="77"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">4</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="79"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">5</span></span></div>
+                            <div class="sky-key icon-cr" data-pad-midi="81"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">6</span></span></div>
+                            <div class="sky-key icon-dm" data-pad-midi="83"><span class="sky-key-shape"><span class="sky-key-number jp-note dot1">7</span></span></div>
+                            <div class="sky-key icon-dmcr" data-pad-midi="84"><span class="sky-key-shape"><span class="sky-key-number jp-note dot2">1</span></span></div>
+                        </div>
+                    </div>
+                </div>
             }
         </section>
     </div>
@@ -2116,6 +2280,7 @@
             var total = 0;
             var position = 0;
             var startOffset = 0;
+            var lastFlashPosition = -1;
             var sheet = document.querySelector('.sheet-paper');
             var playhead = document.createElement('div');
             playhead.className = 'score-playhead no-print';
@@ -2170,6 +2335,41 @@
             var rafId = 0;
             var volume = volumeInput ? Math.max(0, Math.min(1, (parseInt(volumeInput.value, 10) || 70) / 100)) : 0.7;
             var instrument = instrumentInput ? instrumentInput.value : 'piano';
+            var padDock = document.getElementById('skyPadDock');
+            var padInstrument = document.getElementById('skyPadInstrument');
+            var padKeys = {};
+            var padTimers = {};
+            var padKeyEls = document.querySelectorAll('.sky-key[data-pad-midi]');
+            for (var pk = 0; pk < padKeyEls.length; pk++) {
+                padKeys[padKeyEls[pk].getAttribute('data-pad-midi')] = padKeyEls[pk];
+            }
+
+            function clearPadLights() {
+                for (var timerKey in padTimers) {
+                    if (Object.prototype.hasOwnProperty.call(padTimers, timerKey)) clearTimeout(padTimers[timerKey]);
+                }
+                padTimers = {};
+                for (var key in padKeys) {
+                    if (Object.prototype.hasOwnProperty.call(padKeys, key)) padKeys[key].classList.remove('is-lit');
+                }
+            }
+
+            function flashPadKey(midi) {
+                var keyEl = padKeys[String(midi)];
+                if (!keyEl) return;
+                keyEl.classList.add('is-lit');
+                if (padTimers[midi]) clearTimeout(padTimers[midi]);
+                padTimers[midi] = setTimeout(function () {
+                    keyEl.classList.remove('is-lit');
+                    padTimers[midi] = 0;
+                }, 170);
+            }
+
+            function setPadInstrument() {
+                if (!padInstrument || !instrumentInput) return;
+                var option = instrumentInput.options[instrumentInput.selectedIndex];
+                if (option) padInstrument.textContent = option.textContent;
+            }
 
             if (instrumentInput) {
                 var savedInstrument = null;
@@ -2183,8 +2383,10 @@
                     }
                 }
                 instrument = instrumentInput.value;
+                setPadInstrument();
                 instrumentInput.addEventListener('change', function () {
                     instrument = instrumentInput.value;
+                    setPadInstrument();
                     try { localStorage.setItem('sky-playback-instrument', instrument); } catch (e) { }
                     if (ctx) stopPlayback();
                 });
@@ -2192,6 +2394,8 @@
 
             function setUi(state) {
                 root.dataset.playbackState = state;
+                if (padDock) padDock.hidden = !(state === 'playing' || state === 'paused');
+                if (state === 'idle') clearPadLights();
                 if (state === 'playing') {
                     btn.classList.add('is-playing');
                     btn.setAttribute('aria-pressed', 'true');
@@ -2388,12 +2592,26 @@
                 }
             }
 
+            function flashColumnsBetween(from, to) {
+                for (var i = 0; i < columns.length; i++) {
+                    var c = columns[i];
+                    if (c.t <= from + 0.0005) continue;
+                    if (c.t > to + 0.0005) break;
+                    for (var j = 0; j < c.notes.length; j++) flashPadKey(c.notes[j].midi);
+                }
+            }
+
             function tick() {
                 if (!ctx) return;
                 var pos = startOffset + (ctx.currentTime - startAt);
                 if (pos < startOffset) pos = startOffset;
                 position = Math.min(total, pos);
                 updateProgress(position);
+                if (lastFlashPosition < 0) lastFlashPosition = position - 0.01;
+                if (position > lastFlashPosition) {
+                    flashColumnsBetween(lastFlashPosition, position);
+                    lastFlashPosition = position;
+                }
                 if (position >= total) {
                     finish();
                     return;
@@ -2409,6 +2627,7 @@
                 master = null;
                 position = 0;
                 startOffset = 0;
+                lastFlashPosition = -1;
                 setUi('idle');
                 updateProgress(0);
                 hidePlayhead();
@@ -2422,6 +2641,7 @@
                 master = null;
                 position = total;
                 startOffset = 0;
+                lastFlashPosition = -1;
                 setUi('idle');
                 updateProgress(total);
                 hidePlayhead();
@@ -2445,6 +2665,7 @@
                     if (!ctx) return;
                     startOffset = position;
                     scheduleAll();
+                    lastFlashPosition = startOffset - 0.01;
                     setUi('playing');
                     showPlayhead();
                     rafId = requestAnimationFrame(tick);
