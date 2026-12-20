@@ -27,6 +27,7 @@
         --bar-color: #333;
         --acc-color: #d97706;
         --meta-color: #444;
+        --guide-color: rgba(17, 24, 39, .075);
         position: relative;
         overflow: hidden;
         isolation: isolate;
@@ -51,6 +52,7 @@
             --bar-color: #cbd5e1;
             --acc-color: #fbbf24;
             --meta-color: #cbd5e1;
+            --guide-color: rgba(241, 245, 249, .11);
             border-color: #333a45;
         }
 
@@ -128,6 +130,7 @@
 
     /* 每格代表一个音符位置；没有音的格子留空 = 休止/间隔 */
     .beat-cell {
+        position: relative;
         flex: 1 1 0;
         min-width: 0;
         display: flex;
@@ -135,6 +138,19 @@
         align-items: center;
         min-height: 1.5em;
     }
+
+        /* 固定时间网格：每个 16 分格都有一条极淡的参考线，
+           让空拍较多的小节也保持同样的列宽与列数，不会有“缺列”的感觉。 */
+        .beat-cell + .beat-cell::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 2px;
+            bottom: 1px;
+            width: 1px;
+            background: var(--guide-color);
+            pointer-events: none;
+        }
 
     /* 同一格里有多个先后发生的音时并排显示（不合并成和弦） */
     .slot-notes {
