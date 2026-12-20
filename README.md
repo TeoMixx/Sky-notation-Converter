@@ -41,9 +41,9 @@
   - 支持浏览器打印
 - **播放谱面**
   - 根据谱面的音符音高和时间节奏播放
-  - 内置钢琴、吉他、卡林巴、小提琴四种真实采样音色（默认钢琴）
+  - 内置钢琴、吉他、卡林巴、小提琴四种 Sky Studio / Sky Music Nightly 音色（默认钢琴）
   - 播放带轻微反馈回声；小提琴使用更长的连奏重叠与双层音色，声音更饱满
-  - 音色采样来自 FluidR3_GM / midi-js-soundfonts（CC BY 3.0，见 `wwwroot/soundfonts/NOTICE.txt`）
+  - 乐器采样与 15 键音域配置对应 Sky Music Nightly 的 Piano、Guitar、Kalimba、Violin（见 `wwwroot/soundfonts/NOTICE.txt`）
   - 支持暂停 / 继续、进度显示和音量调节
   - 按「调号标注」自动移调（如 `1 = F` 会按 F 大调播放）
 - **编辑谱面**

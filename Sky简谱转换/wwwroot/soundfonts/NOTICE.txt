@@ -2,21 +2,18 @@ Instrument samples
 ==================
 
 The files piano.json, guitar.json, kalimba.json and violin.json contain
-short MP3 sample clips for 15 notes each (MIDI 60–84).
+the 15 standard Sky key samples (MIDI 60–84) used by the Sky Music Nightly
+instrument configuration (Sky Studio).
 
-Source SoundFont: FluidR3_GM by Frank Wen
-MP3 renders: midi-js-soundfonts by Benjamin Gleitzman
-https://github.com/gleitz/midi-js-soundfonts
-https://gleitz.github.io/midi-js-soundfonts/
-
-License: Creative Commons Attribution 3.0 (CC BY 3.0)
-https://creativecommons.org/licenses/by/3.0/
+Source: Sky Music Nightly by Specy
+https://sky-music.specy.app/
+https://sky-music.specy.app/assets/audio/sky/
 
 Instruments used:
-- acoustic_grand_piano
-- acoustic_guitar_nylon
-- kalimba
-- violin
+- Piano        -> sky/Piano/0.mp3 … 14.mp3
+- Guitar       -> sky/Guitar/0.mp3 … 14.mp3
+- Kalimba      -> sky/Kalimba/0.mp3 … 14.mp3
+- Violin       -> sky/Violin/0.mp3 … 14.mp3
 
-Only the 15 notes used by the Sky 15-key layout were extracted from each
-SoundFont render.
+The standard-15 note order is MIDI 60, 62, 64, 65, 67, 69, 71,
+72, 74, 76, 77, 79, 81, 83, 84.
