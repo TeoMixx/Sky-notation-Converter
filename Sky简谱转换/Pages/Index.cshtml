@@ -368,6 +368,14 @@
         font-size: .98rem;
     }
 
+    .app-mobile-note {
+        margin: 10px 0 0;
+        color: var(--app-muted);
+        font-size: .82rem;
+        line-height: 1.6;
+        opacity: .82;
+    }
+
     .hero-badges {
         display: flex;
         flex-wrap: wrap;
@@ -1832,6 +1840,7 @@
             <div class="app-eyebrow">SKY STUDIO <span>→</span> JIANPU</div>
             <h1 class="app-title">把乐谱，排成一张干净的简谱。</h1>
             <p class="app-subtitle">导入 Sky Studio 文件，调整排版与配色，一键导出可分享的长图。</p>
+            <p class="app-mobile-note">暂未做适配，移动端请用桌面版网站打开，推荐用电脑浏览该网站。</p>
         </div>
         <div class="hero-badges" aria-hidden="true">
             <span>15 键映射</span>
@@ -2281,6 +2290,8 @@
             var position = 0;
             var startOffset = 0;
             var lastFlashPosition = -1;
+            var sheetLayout = null;
+            var nextScheduleIndex = 0;
             var sheet = document.querySelector('.sheet-paper');
             var playhead = document.createElement('div');
             playhead.className = 'score-playhead no-print';
@@ -2425,11 +2436,10 @@
                 updatePlayhead(sec);
             }
 
-            function updatePlayhead(sec) {
-                if (!playhead || !sheet || !columns.length) return;
-                var ms = Math.max(0, sec * 1000);
+            function buildSheetLayout() {
+                var sheetRect = sheet.getBoundingClientRect();
                 var measureEls = sheet.querySelectorAll('.measure-box');
-                var found = null;
+                var list = [];
                 for (var i = 0; i < measureEls.length; i++) {
                     var cells = measureEls[i].querySelectorAll('.beat-cell');
                     if (!cells.length) continue;
@@ -2444,33 +2454,44 @@
                         var bpm = parseFloat(root.getAttribute('data-bpm')) || 120;
                         endMs = startMs + 60000 / Math.max(1, bpm) * cells.length;
                     }
-                    if (ms >= startMs && ms < endMs) {
-                        found = { cells: cells, startMs: startMs, endMs: endMs };
-                        break;
-                    }
-                    if (i === measureEls.length - 1 && ms >= startMs) {
-                        found = { cells: cells, startMs: startMs, endMs: endMs };
-                        break;
-                    }
+                    var cellRect = cells[0].getBoundingClientRect();
+                    var rowEl = cells[0].closest('.measure-row');
+                    if (!rowEl) continue;
+                    var rowRect = rowEl.getBoundingClientRect();
+                    list.push({
+                        startMs: startMs,
+                        endMs: endMs,
+                        left: cellRect.left - sheetRect.left,
+                        width: cellRect.width,
+                        count: cells.length,
+                        top: rowRect.top - sheetRect.top,
+                        height: rowRect.height
+                    });
+                }
+                sheetLayout = list;
+            }
+
+            function updatePlayhead(sec) {
+                if (!playhead || !sheet || !columns.length) return;
+                if (!sheetLayout) buildSheetLayout();
+                var ms = Math.max(0, sec * 1000);
+                var found = null;
+                for (var i = 0; i < sheetLayout.length; i++) {
+                    var m = sheetLayout[i];
+                    if (ms >= m.startMs && ms < m.endMs) { found = m; break; }
+                    if (i === sheetLayout.length - 1 && ms >= m.startMs) { found = m; break; }
                 }
                 if (!found) return;
-                var beats = found.cells.length;
-                var p = (ms - found.startMs) / (found.endMs - found.startMs) * beats;
-                p = Math.max(0, Math.min(beats, p));
-                var index = Math.min(beats - 1, Math.floor(p));
-                var fraction = p - index;
-                var cellRect = found.cells[index].getBoundingClientRect();
-                var sheetRect = sheet.getBoundingClientRect();
-                var rowEl = found.cells[0].closest('.measure-row');
-                if (!rowEl) return;
-                var rowRect = rowEl.getBoundingClientRect();
-                playhead.style.left = (cellRect.left - sheetRect.left + cellRect.width * (fraction + 0.5)) + 'px';
-                playhead.style.top = (rowRect.top - sheetRect.top) + 'px';
-                playhead.style.height = rowRect.height + 'px';
+                var p = (ms - found.startMs) / (found.endMs - found.startMs) * found.count;
+                p = Math.max(0, Math.min(found.count, p));
+                playhead.style.left = (found.left + found.width * (p + 0.5)) + 'px';
+                playhead.style.top = found.top + 'px';
+                playhead.style.height = found.height + 'px';
             }
 
             function showPlayhead() { if (playhead) playhead.classList.add('is-visible'); }
             function hidePlayhead() { if (playhead) playhead.classList.remove('is-visible'); }
+            window.addEventListener('resize', function () { sheetLayout = null; });
 
             setUi('idle');
             updateProgress(0);
@@ -2565,48 +2586,54 @@
                 source.stop(when + dur + 0.03);
             }
 
-            function scheduleAll() {
+            function scheduleColumn(ci) {
                 var font = soundFontDecoded;
-                if (!font || font.ctx !== ctx) throw new Error('乐器采样尚未就绪');
-                startAt = ctx.currentTime + 0.08;
-                for (var ci = 0; ci < columns.length; ci++) {
-                    var c = columns[ci];
-                    if (c.t + 0.004 < startOffset) continue;
-                    var nextT = ci + 1 < columns.length ? columns[ci + 1].t : c.t + 1.5;
-                    var gap = nextT - c.t;
-                    var isViolin = instrument === 'violin';
-                    var releaseTail = instrument === 'piano' ? 0.8
-                        : instrument === 'guitar' ? 0.4
-                        : instrument === 'kalimba' ? 0.5 : 0.55;
-                    var when = startAt + Math.max(0, c.t - startOffset);
-                    for (var ni = 0; ni < c.notes.length; ni++) {
-                        var n = c.notes[ni];
-                        var targetMidi = n.midi + transpose;
-                        var best = font.midis[0];
-                        var bestDiff = Math.abs(targetMidi - best);
-                        for (var mi = 1; mi < font.midis.length; mi++) {
-                            var diff = Math.abs(targetMidi - font.midis[mi]);
-                            if (diff < bestDiff) { best = font.midis[mi]; bestDiff = diff; }
-                        }
-                        var ratio = Math.pow(2, (targetMidi - best) / 12);
-                        var velocity = n.melody ? 0.24 : 0.14;
-                        var sample = font.buffers[best];
-                        var ring = gap + releaseTail;
-                        if (isViolin) ring = Math.max(0.6, ring);
-                        else ring = Math.max(0.18, ring);
-                        if (isViolin) ring = Math.min(ring, 2.8);
-                        var dur = Math.min(sample.buffer.duration, ring);
-                        if (isViolin) {
-                            // 小提琴：让音与音之间保留重叠，并叠一层轻微失谐的音色，听起来更饱满。
-                            playSample(when, sample, ratio, dur, velocity * 0.82);
-                            playSample(when + 0.012, sample, ratio * 1.003, dur, velocity * 0.54);
-                        } else {
-                            playSample(when, sample, ratio, dur, velocity);
-                        }
+                var c = columns[ci];
+                var nextT = ci + 1 < columns.length ? columns[ci + 1].t : c.t + 1.5;
+                var gap = nextT - c.t;
+                var isViolin = instrument === 'violin';
+                var releaseTail = instrument === 'piano' ? 0.8
+                    : instrument === 'guitar' ? 0.4
+                    : instrument === 'kalimba' ? 0.5 : 0.55;
+                var when = startAt + Math.max(0, c.t - startOffset);
+                for (var ni = 0; ni < c.notes.length; ni++) {
+                    var n = c.notes[ni];
+                    var targetMidi = n.midi + transpose;
+                    var best = font.midis[0];
+                    var bestDiff = Math.abs(targetMidi - best);
+                    for (var mi = 1; mi < font.midis.length; mi++) {
+                        var diff = Math.abs(targetMidi - font.midis[mi]);
+                        if (diff < bestDiff) { best = font.midis[mi]; bestDiff = diff; }
+                    }
+                    var ratio = Math.pow(2, (targetMidi - best) / 12);
+                    var velocity = n.melody ? 0.24 : 0.14;
+                    var sample = font.buffers[best];
+                    var ring = gap + releaseTail;
+                    if (isViolin) ring = Math.max(0.6, ring);
+                    else ring = Math.max(0.18, ring);
+                    if (isViolin) ring = Math.min(ring, 2.8);
+                    var dur = Math.min(sample.buffer.duration, ring);
+                    if (isViolin) {
+                        // 小提琴：让音与音之间保留重叠，并叠一层轻微失谐的音色，听起来更饱满。
+                        playSample(when, sample, ratio, dur, velocity * 0.82);
+                        playSample(when + 0.012, sample, ratio * 1.003, dur, velocity * 0.54);
+                    } else {
+                        playSample(when, sample, ratio, dur, velocity);
                     }
                 }
             }
 
+            // 按当前上下文时间只提前调度接下来一小段音符，减少开场卡顿；
+            // 每次 tick 和低频定时器都会补充后续音符。
+            function scheduleUpcoming(contextPos) {
+                var font = soundFontDecoded;
+                if (!font || font.ctx !== ctx) return;
+                var horizon = contextPos + 1.2;
+                while (nextScheduleIndex < columns.length && columns[nextScheduleIndex].t <= horizon) {
+                    scheduleColumn(nextScheduleIndex);
+                    nextScheduleIndex++;
+                }
+            }
             function flashColumnsBetween(from, to) {
                 for (var i = 0; i < columns.length; i++) {
                     var c = columns[i];
@@ -2616,16 +2643,27 @@
                 }
             }
 
+            function getAudioLatency() {
+                if (!ctx) return 0;
+                var latency = 0;
+                if (typeof ctx.outputLatency === 'number' && isFinite(ctx.outputLatency)) latency = ctx.outputLatency;
+                if (typeof ctx.baseLatency === 'number' && isFinite(ctx.baseLatency) && ctx.baseLatency > latency) latency = ctx.baseLatency;
+                return Math.max(0, Math.min(0.5, latency));
+            }
+
             function tick() {
                 if (!ctx) return;
-                var pos = startOffset + (ctx.currentTime - startAt);
-                if (pos < startOffset) pos = startOffset;
-                position = Math.min(total, pos);
+                var contextPos = startOffset + (ctx.currentTime - startAt);
+                if (contextPos < startOffset) contextPos = startOffset;
+                scheduleUpcoming(contextPos);
+                var listenPos = contextPos - getAudioLatency();
+                position = Math.max(startOffset, Math.min(total, listenPos));
                 updateProgress(position);
-                if (lastFlashPosition < 0) lastFlashPosition = position - 0.01;
-                if (position > lastFlashPosition) {
-                    flashColumnsBetween(lastFlashPosition, position);
-                    lastFlashPosition = position;
+                var flashPos = listenPos < startOffset ? startOffset - 0.05 : Math.min(total, listenPos);
+                if (lastFlashPosition < 0) lastFlashPosition = flashPos - 0.01;
+                if (flashPos > lastFlashPosition) {
+                    flashColumnsBetween(lastFlashPosition, flashPos);
+                    lastFlashPosition = flashPos;
                 }
                 if (position >= total) {
                     finish();
@@ -2643,6 +2681,7 @@
                 position = 0;
                 startOffset = 0;
                 lastFlashPosition = -1;
+                nextScheduleIndex = 0;
                 setUi('idle');
                 updateProgress(0);
                 hidePlayhead();
@@ -2657,6 +2696,7 @@
                 position = total;
                 startOffset = 0;
                 lastFlashPosition = -1;
+                nextScheduleIndex = 0;
                 setUi('idle');
                 updateProgress(total);
                 hidePlayhead();
@@ -2664,6 +2704,7 @@
 
             function refresh() {
                 stopPlayback();
+                sheetLayout = null;
                 loadColumns();
                 updateProgress(0);
             }
@@ -2679,8 +2720,13 @@
                     await loadInstrumentSamples(instrument);
                     if (!ctx) return;
                     startOffset = position;
-                    scheduleAll();
+                    startAt = ctx.currentTime + 0.08;
+                    nextScheduleIndex = 0;
+                    while (nextScheduleIndex < columns.length && columns[nextScheduleIndex].t + 0.004 < startOffset) {
+                        nextScheduleIndex++;
+                    }
                     lastFlashPosition = startOffset - 0.01;
+                    scheduleUpcoming(startOffset);
                     setUi('playing');
                     showPlayhead();
                     rafId = requestAnimationFrame(tick);
@@ -2706,7 +2752,7 @@
                         await ctx.suspend();
                         if (rafId) cancelAnimationFrame(rafId);
                         rafId = 0;
-                        position = Math.max(startOffset, Math.min(total, startOffset + (ctx.currentTime - startAt)));
+                        position = Math.max(startOffset, Math.min(total, startOffset + (ctx.currentTime - startAt) - getAudioLatency()));
                         updateProgress(position);
                         setUi('paused');
                     } else if (ctx.state === 'suspended') {
@@ -2843,6 +2889,14 @@
                     try { localStorage.setItem('sky-playback-volume', volumeInput.value); } catch (e) { }
                 });
             }
+
+            // 页面被后台节流时 rAF 可能暂停，低频定时器继续补充待播放的音符。
+            window.setInterval(function () {
+                if (!ctx || ctx.state !== 'running' || loading) return;
+                var contextPos = startOffset + (ctx.currentTime - startAt);
+                if (contextPos < startOffset) contextPos = startOffset;
+                scheduleUpcoming(contextPos);
+            }, 150);
 
             window.SkyScorePlayback = {
                 refresh: refresh,
