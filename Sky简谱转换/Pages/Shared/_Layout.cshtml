@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Sky Studio 乐谱转简谱工具：支持 JSON、加密 JSON、ABC1/5，自动排版、背景图、夜间模式和 JPEG 导出。" />
+    <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/images/logo-128.png" />
     <title>@ViewData["Title"] - Sky简谱转换</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -14,7 +16,10 @@
     <header>
         <nav class="navbar navbar-light bg-white border-bottom box-shadow mb-3 app-navbar">
             <div class="container app-navbar-inner">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">Sky简谱转换</a>
+                <a class="navbar-brand" asp-area="" asp-page="/Index">
+                    <img class="app-brand-logo" src="~/images/logo.jpg" asp-append-version="true" alt="" width="32" height="32" />
+                    Sky简谱转换
+                </a>
                 <a class="nav-link text-dark app-nav-scores" asp-area="" asp-page="/Scores">乐谱</a>
                 <div class="app-nav-right">
                     <a class="nav-link text-dark app-nav-home" asp-area="" asp-page="/Index">首页</a>

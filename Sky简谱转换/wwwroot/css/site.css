@@ -115,15 +115,18 @@ body {
   letter-spacing: -.02em;
 }
 
-.app-navbar .navbar-brand::before {
-  content: "";
-  display: inline-block;
+.app-navbar .navbar-brand .app-brand-logo {
+  display: block;
   flex: 0 0 auto;
-  width: 27px;
-  height: 27px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #1f2937 0%, #9a6700 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, .12), 0 5px 14px -8px rgba(15, 23, 42, .55);
+}
+
+html.night-mode .app-navbar .navbar-brand .app-brand-logo {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 5px 14px -8px rgba(0, 0, 0, .7);
 }
 
 .app-navbar .nav-link {
