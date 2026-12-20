@@ -140,19 +140,35 @@ public sealed class ScoreLibraryStore
                 s.Category == candidate.Category &&
                 s.RawScore == candidate.RawScore &&
                 s.Title == candidate.Title &&
-                s.TimeSignature == candidate.TimeSignature &&
-                s.BpmOverride == candidate.BpmOverride &&
-                s.MeasuresPerLine == candidate.MeasuresPerLine &&
-                s.SheetWidth == candidate.SheetWidth &&
-                s.KeySignatureText == candidate.KeySignatureText &&
-                s.ContributorName == candidate.ContributorName &&
-                s.BackgroundImage == candidate.BackgroundImage &&
-                s.BackgroundOpacity == candidate.BackgroundOpacity &&
-                s.BackgroundBlur == candidate.BackgroundBlur &&
-                s.BackgroundFit == candidate.BackgroundFit &&
-                s.BackgroundOffsetX == candidate.BackgroundOffsetX &&
-                s.BackgroundOffsetY == candidate.BackgroundOffsetY);
-            if (existing is not null) return existing;
+                s.ContributorName == candidate.ContributorName);
+            if (existing is not null)
+            {
+                // 再次添加同一首谱时更新排版、背景等设置，而不是多出一条重复记录。
+                existing.Author = candidate.Author;
+                existing.TranscribedBy = candidate.TranscribedBy;
+                existing.TimeSignature = candidate.TimeSignature;
+                existing.TimeSignatureLabel = candidate.TimeSignatureLabel;
+                existing.BpmOverride = candidate.BpmOverride;
+                existing.Bpm = candidate.Bpm;
+                existing.SlotsPerMeasure = candidate.SlotsPerMeasure;
+                existing.Measures = candidate.Measures;
+                existing.MeasuresPerLine = candidate.MeasuresPerLine;
+                existing.SheetWidth = candidate.SheetWidth;
+                existing.KeySignatureText = candidate.KeySignatureText;
+                existing.NightMode = candidate.NightMode;
+                existing.IncludeGuides = candidate.IncludeGuides;
+                existing.MelodyColor = candidate.MelodyColor;
+                existing.ChordColor = candidate.ChordColor;
+                existing.BackgroundImage = candidate.BackgroundImage;
+                existing.BackgroundOpacity = candidate.BackgroundOpacity;
+                existing.BackgroundBlur = candidate.BackgroundBlur;
+                existing.BackgroundFit = candidate.BackgroundFit;
+                existing.BackgroundOffsetX = candidate.BackgroundOffsetX;
+                existing.BackgroundOffsetY = candidate.BackgroundOffsetY;
+                existing.CreatedAtUtc = DateTime.UtcNow;
+                SaveLocked();
+                return existing;
+            }
 
             candidate.Id = Guid.NewGuid().ToString("N");
             candidate.CreatedAtUtc = DateTime.UtcNow;
