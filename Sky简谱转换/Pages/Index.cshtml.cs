@@ -10,6 +10,7 @@ namespace Sky简谱转换.Pages;
 public class IndexModel : PageModel
 {
     private const long MaxBackgroundBytes = 5 * 1024 * 1024;
+    private const string WideThreeFourSignature = "3/4-wide";
 
     private const string ScoreContentKey = "Sky.ScoreContent";
     private const string ScoreNameKey = "Sky.ScoreFileName";
@@ -21,11 +22,11 @@ public class IndexModel : PageModel
     [BindProperty]
     public IFormFile? ScoreFile { get; set; }
 
-    /// <summary>只支持 2/4、3/4、4/4、8/8、8/4，默认 4/4。</summary>
+    /// <summary>支持 2/4、3/4、宽版 3/4（12 格）、4/4、8/8、8/4，默认 4/4。</summary>
     [BindProperty]
     public string TimeSignature { get; set; } = "4/4";
 
-    /// <summary>每小节显示多少格（默认 = 拍数 × 2：4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16）。</summary>
+    /// <summary>每小节显示多少格（默认 = 拍数 × 2：4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16；宽版 3/4 → 12）。</summary>
     [BindProperty]
     public int SlotsPerMeasure { get; set; } = 8;
 
@@ -86,6 +87,7 @@ public class IndexModel : PageModel
     public ParsedScoreSheet? Sheet { get; set; }
     public List<List<ScoreMeasure>> MeasureRows { get; set; } = new();
     public string? ErrorMessage { get; set; }
+    public string TimeSignatureLabel => TimeSignature == WideThreeFourSignature ? "3/4" : TimeSignature;
 
     /// <summary>谱面内联背景/文字颜色样式。</summary>
     public string SheetBackgroundStyle { get; private set; } = "";
@@ -103,15 +105,27 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
-        if (!TryParseTimeSignature(TimeSignature, out int timeNumerator, out int timeDenominator))
+        bool wideThreeFour = string.Equals(TimeSignature, WideThreeFourSignature, StringComparison.OrdinalIgnoreCase);
+        int timeNumerator = 4;
+        int timeDenominator = 4;
+        if (!wideThreeFour && !TryParseTimeSignature(TimeSignature, out timeNumerator, out timeDenominator))
         {
             timeNumerator = 4;
             timeDenominator = 4;
         }
-        TimeSignature = $"{timeNumerator}/{timeDenominator}";
+        if (wideThreeFour)
+        {
+            timeNumerator = 3;
+            timeDenominator = 4;
+        }
+        else
+        {
+            TimeSignature = $"{timeNumerator}/{timeDenominator}";
+        }
 
-        // 每小节格数固定 = 拍数 × 2（4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16），含空白休止格。
-        int maxSlots = Math.Max(1, timeNumerator * 2);
+        // 普通拍号每小节格数 = 拍数 × 2（4/4 → 8、3/4 → 6、2/4 → 4、8/8 → 16、8/4 → 16）。
+        // 宽版 3/4 使用每拍 4 格（每小节 12 格），用于八分音符较多、6 格显得过密的 3/4 曲子。
+        int maxSlots = wideThreeFour ? 12 : Math.Max(1, timeNumerator * 2);
         SlotsPerMeasure = maxSlots;
 
         if (MeasuresPerLine < 1 || MeasuresPerLine > 8) MeasuresPerLine = 4;
@@ -326,7 +340,7 @@ public class IndexModel : PageModel
         if (!int.TryParse(parts[0].Trim(), out int n) || !int.TryParse(parts[1].Trim(), out int d))
             return false;
 
-        // 只保留常见的 2/4、3/4、4/4、8/8、8/4。
+        // 只保留常见的 2/4、3/4、4/4、8/8、8/4；3/4-wide 在 OnPostAsync 中单独识别。
         if ((n, d) is not ((2, 4) or (3, 4) or (4, 4) or (8, 8) or (8, 4))) return false;
 
         numerator = n;

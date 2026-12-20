@@ -1912,6 +1912,7 @@
                             <select id="timeSignature" asp-for="TimeSignature" class="form-select">
                                 <option value="2/4">2/4（二四拍）</option>
                                 <option value="3/4">3/4（三四拍）</option>
+                                <option value="3/4-wide">3/4（宽版 · 12 格）</option>
                                 <option value="4/4">4/4（四四拍）</option>
                                 <option value="8/8">8/8（八八拍）</option>
                                 <option value="8/4">8/4（八四拍）</option>
@@ -1935,7 +1936,7 @@
                         </div>
                         <div class="field">
                             <label asp-for="BpmOverride" class="form-label">谱子速度 <span class="label-hint">BPM</span></label>
-                            <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.1" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
+                            <input asp-for="BpmOverride" type="number" min="1" max="10000" step="0.01" class="form-control" placeholder="@(Model.Sheet != null ? Model.Sheet.Bpm.ToString("0.##") : "留空 = 用原速度")" />
                         </div>
                         <div class="field field-toggle">
                             <span class="form-label">显示选项</span>
@@ -2159,7 +2160,7 @@
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
                             <span>@Model.KeySignatureText</span>
-                            <span>@Model.TimeSignature</span>
+                            <span>@Model.TimeSignatureLabel</span>
                             @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
                             {
                                 <span>制谱：@Model.Sheet.TranscribedBy</span>
