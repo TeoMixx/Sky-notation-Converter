@@ -382,6 +382,52 @@
             color: var(--app-accent);
         }
 
+    .score-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .score-delete-form {
+        margin: 0;
+    }
+
+    .score-delete {
+        padding: 8px 10px;
+        border: 1px solid rgba(220, 38, 38, .28);
+        border-radius: 9px;
+        background: var(--app-surface);
+        color: #b91c1c;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+        .score-delete:hover {
+            border-color: #dc2626;
+            background: rgba(220, 38, 38, .08);
+            color: #991b1b;
+        }
+
+    .score-customize {
+        border-color: var(--app-accent);
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+    }
+
+        .score-customize:hover {
+            background: var(--app-accent);
+            color: #fff;
+        }
+
+    html.night-mode .score-customize:hover {
+        color: #23180a;
+    }
+
     .library-empty {
         padding: 30px 20px;
         border: 1px dashed var(--app-border-strong);
@@ -438,8 +484,10 @@
             flex-wrap: wrap;
         }
 
-        .score-open {
+        .score-actions {
+            width: 100%;
             margin-left: 54px;
+            justify-content: flex-start;
         }
     }
 </style>
@@ -531,7 +579,22 @@
                             }
                         </p>
                     </div>
-                    <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                    <div class="score-actions">
+                        @if (Model.IsOwner)
+                        {
+                            <a class="score-open score-customize" asp-page="/Index" asp-route-scoreId="@score.Id" asp-route-manage="1">自定义</a>
+                            @if (!score.IsBuiltIn)
+                            {
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@score.Id" class="score-delete-form" onsubmit="return confirm('确定删除这首乐谱吗？此操作不可恢复。');">
+                                    <button type="submit" class="score-delete">删除</button>
+                                </form>
+                            }
+                        }
+                        else
+                        {
+                            <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                        }
+                    </div>
                 </article>
             }
         </div>
@@ -587,7 +650,19 @@
                             </div>
                             <p class="score-added">游客：@score.ContributorName · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
                         </div>
-                        <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                        <div class="score-actions">
+                            @if (Model.IsOwner)
+                            {
+                                <a class="score-open score-customize" asp-page="/Index" asp-route-scoreId="@score.Id" asp-route-manage="1">自定义</a>
+                                <form method="post" asp-page-handler="Delete" asp-route-id="@score.Id" class="score-delete-form" onsubmit="return confirm('确定删除这首乐谱吗？此操作不可恢复。');">
+                                    <button type="submit" class="score-delete">删除</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a class="score-open" asp-page="/Index" asp-route-scoreId="@score.Id">打开排版 <span aria-hidden="true">→</span></a>
+                            }
+                        </div>
                     </article>
                 }
             </div>

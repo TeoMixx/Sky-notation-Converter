@@ -179,6 +179,60 @@ public sealed class ScoreLibraryStore
         }
     }
 
+    /// <summary>站长为已保存乐谱保存自定义修改；保留原来的分类、添加者和内置标记。</summary>
+    public SavedScore? Update(string? id, SavedScore candidate)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        lock (_gate)
+        {
+            EnsureLoaded();
+            var existing = _scores!.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+            if (existing is null) return null;
+
+            existing.Title = candidate.Title;
+            existing.Author = candidate.Author;
+            existing.TranscribedBy = candidate.TranscribedBy;
+            existing.TimeSignature = candidate.TimeSignature;
+            existing.TimeSignatureLabel = candidate.TimeSignatureLabel;
+            existing.BpmOverride = candidate.BpmOverride;
+            existing.Bpm = candidate.Bpm;
+            existing.SlotsPerMeasure = candidate.SlotsPerMeasure;
+            existing.Measures = candidate.Measures;
+            existing.MeasuresPerLine = candidate.MeasuresPerLine;
+            existing.SheetWidth = candidate.SheetWidth;
+            existing.KeySignatureText = candidate.KeySignatureText;
+            existing.NightMode = candidate.NightMode;
+            existing.IncludeGuides = candidate.IncludeGuides;
+            existing.MelodyColor = candidate.MelodyColor;
+            existing.ChordColor = candidate.ChordColor;
+            existing.BackgroundImage = candidate.BackgroundImage;
+            existing.BackgroundOpacity = candidate.BackgroundOpacity;
+            existing.BackgroundBlur = candidate.BackgroundBlur;
+            existing.BackgroundFit = candidate.BackgroundFit;
+            existing.BackgroundOffsetX = candidate.BackgroundOffsetX;
+            existing.BackgroundOffsetY = candidate.BackgroundOffsetY;
+            existing.RawScore = candidate.RawScore;
+            existing.CreatedAtUtc = DateTime.UtcNow;
+            SaveLocked();
+            return existing;
+        }
+    }
+
+    /// <summary>删除站长或游客上传的乐谱；内置示例不可删除。</summary>
+    public bool Remove(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        lock (_gate)
+        {
+            EnsureLoaded();
+            var existing = _scores!.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+            if (existing is null || existing.IsBuiltIn) return false;
+            _scores!.Remove(existing);
+            SaveLocked();
+            return true;
+        }
+    }
+
     private void EnsureLoaded()
     {
         if (_scores is not null) return;

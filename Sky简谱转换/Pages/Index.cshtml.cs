@@ -53,6 +53,10 @@ public class IndexModel : PageModel
     [BindProperty]
     public string? ScoreTitleOverride { get; set; }
 
+    /// <summary>站长从乐谱页点「自定义」进入时，记录正在修改的乐谱 Id。</summary>
+    [BindProperty]
+    public string? EditingScoreId { get; set; }
+
     /// <summary>谱子速度（BPM）覆盖值；留空则沿用乐谱自带的 BPM。</summary>
     [BindProperty]
     public double? BpmOverride { get; set; }
@@ -122,6 +126,7 @@ public class IndexModel : PageModel
                 return;
             }
 
+            EditingScoreId = IsOwner && Request.Query["manage"] == "1" ? saved.Id : null;
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
             NormalizeTimeSignatureSelection();
@@ -258,7 +263,7 @@ public class IndexModel : PageModel
             else
             {
                 if (contributorName.Length > 30) contributorName = contributorName[..30];
-                _scoreLibrary.Add(new SavedScore
+                var candidate = new SavedScore
                 {
                     Title = Sheet.Title,
                     Author = Sheet.Author,
@@ -285,7 +290,17 @@ public class IndexModel : PageModel
                     BackgroundOffsetX = BackgroundOffsetX,
                     BackgroundOffsetY = BackgroundOffsetY,
                     RawScore = content
-                });
+                };
+                if (isOwner && !string.IsNullOrWhiteSpace(EditingScoreId))
+                {
+                    var updated = _scoreLibrary.Update(EditingScoreId, candidate);
+                    if (updated is not null)
+                    {
+                        TempData["LibraryToast"] = "已保存乐谱修改。";
+                        return RedirectToPage("/Scores");
+                    }
+                }
+                _scoreLibrary.Add(candidate);
                 TempData["LibraryToast"] = isOwner
                     ? "已添加到「我的乐谱」，所有访客都能在乐谱页看到。"
                     : "已添加到「游客乐谱」。";

@@ -849,6 +849,29 @@
         border-top: 1px solid var(--app-border);
     }
 
+    .editing-saved-note {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin: 0 0 16px;
+        padding: 10px 12px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 10px;
+        background: var(--app-accent-soft);
+        color: var(--app-text-soft);
+        font-size: 11.5px;
+        line-height: 1.55;
+    }
+
+        .editing-saved-note a {
+            color: var(--app-accent);
+            font-weight: 650;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
     .btn-generate {
         display: flex;
         align-items: center;
@@ -2162,6 +2185,13 @@
     <div class="workspace @(hasPreviewArea ? "has-preview" : "is-empty")">
         <section class="no-print edit-panel" aria-label="排版设置">
             <form method="post" enctype="multipart/form-data" class="control-card">
+                @if (!string.IsNullOrEmpty(Model.EditingScoreId))
+                {
+                    <div class="editing-saved-note no-print">
+                        <span>正在自定义已保存的乐谱「@Model.Sheet?.Title」。修改后点下方「保存修改到乐谱」。</span>
+                        <a asp-page="/Scores">返回乐谱页</a>
+                    </div>
+                }
                 <div class="card-section">
                     <div class="section-head">
                         <span class="section-index">01</span>
@@ -2359,13 +2389,14 @@
                 <div class="form-footer">
                     <input type="hidden" id="AddToLibraryFlag" name="AddToLibrary" value="" />
                     <input type="hidden" id="ContributorName" name="ContributorName" value="" />
+                    <input type="hidden" id="EditingScoreId" name="EditingScoreId" value="@Model.EditingScoreId" />
                     <button type="submit" class="btn btn-primary btn-generate">生成谱面 <span aria-hidden="true">→</span></button>
-                    <button type="submit" class="btn-add-library" id="addToLibraryBtn">添加到乐谱</button>
+                    <button type="submit" class="btn-add-library" id="addToLibraryBtn">@(string.IsNullOrEmpty(Model.EditingScoreId) ? "添加到乐谱" : "保存修改到乐谱")</button>
                     <p class="privacy-note">默认仅内存处理 · 添加到乐谱后公开可见 · <a asp-page="/Privacy">隐私说明</a></p>
                 </div>
             </form>
 
-            <dialog class="add-library-dialog" id="addLibraryDialog" data-is-owner="@(Model.IsOwner ? "true" : "false")">
+            <dialog class="add-library-dialog" id="addLibraryDialog" data-is-owner="@(Model.IsOwner ? "true" : "false")" data-editing="@(string.IsNullOrEmpty(Model.EditingScoreId) ? "false" : "true")">
                 <div class="add-library-dialog-head">
                     <span class="add-library-dialog-icon" aria-hidden="true">♫</span>
                     <div>
@@ -4005,12 +4036,18 @@
             var cancelBtn = document.getElementById('addLibraryCancelBtn');
             var confirmBtn = document.getElementById('addLibraryConfirmBtn');
             var isOwner = dialog.dataset.isOwner === 'true';
+            var isEditing = dialog.dataset.editing === 'true';
 
             function openAddDialog() {
                 if (isOwner) {
                     guestField.hidden = true;
-                    dialogTitle.textContent = '添加到我的乐谱';
-                    dialogIntro.textContent = '会保存到「我的乐谱」，所有访问本站的访客都能在「乐谱」页看到。';
+                    if (isEditing) {
+                        dialogTitle.textContent = '保存乐谱修改';
+                        dialogIntro.textContent = '保存后会更新原乐谱和背景，所有访客看到的也会一起更新。';
+                    } else {
+                        dialogTitle.textContent = '添加到我的乐谱';
+                        dialogIntro.textContent = '会保存到「我的乐谱」，所有访问本站的访客都能在「乐谱」页看到。';
+                    }
                 } else {
                     guestField.hidden = false;
                     dialogTitle.textContent = '添加到游客乐谱';

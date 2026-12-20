@@ -61,6 +61,24 @@ public class ScoresModel : PageModel
         return RedirectToPage(new { logout = "1" });
     }
 
+    public IActionResult OnPostDelete(string? id)
+    {
+        if (!IsOwner) return Forbid();
+
+        var existing = _scoreLibrary.Find(id);
+        if (_scoreLibrary.Remove(id))
+        {
+            TempData["LibraryToast"] = string.IsNullOrWhiteSpace(existing?.Title)
+                ? "已删除乐谱。"
+                : $"已删除乐谱「{existing.Title}」。";
+        }
+        else
+        {
+            TempData["LibraryToast"] = "无法删除：找不到该乐谱，或它是内置示例。";
+        }
+        return RedirectToPage();
+    }
+
     private void LoadScores()
     {
         var all = _scoreLibrary.GetAll();
