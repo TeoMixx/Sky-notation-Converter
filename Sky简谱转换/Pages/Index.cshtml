@@ -2144,6 +2144,11 @@
             setUi('idle');
             updateProgress(0);
 
+            var soundFontRaw = {};
+            var soundFontDecoded = null;
+            var soundFontDecodedName = '';
+            var loading = false;
+
             function makeContext() {
                 var AudioCtor = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtor) throw new Error('此浏览器不支持音频播放');
@@ -2153,78 +2158,58 @@
                 master.connect(ctx.destination);
             }
 
-            function playTone(when, freq, dur, velocity, isMelody) {
-                var osc = ctx.createOscillator();
+            async function loadInstrumentSamples(name) {
+                if (soundFontDecoded && soundFontDecodedName === name && soundFontDecoded.ctx === ctx) return soundFontDecoded;
+                if (!soundFontRaw[name]) {
+                    var url = new URL('soundfonts/' + name + '.json', window.location.href);
+                    var response = await fetch(url, { cache: 'force-cache' });
+                    if (!response.ok) throw new Error('无法加载乐器采样（' + response.status + '）');
+                    soundFontRaw[name] = await response.json();
+                }
+                var raw = soundFontRaw[name];
+                var buffers = {};
+                var midis = Object.keys(raw).map(function (x) { return parseInt(x, 10); })
+                    .filter(function (x) { return isFinite(x); })
+                    .sort(function (a, b) { return a - b; });
+                await Promise.all(midis.map(async function (midi) {
+                    var b64 = raw[String(midi)];
+                    var bytes = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+                    var audioBuffer = await ctx.decodeAudioData(bytes.buffer);
+                    var samplePeak = 0;
+                    for (var channel = 0; channel < audioBuffer.numberOfChannels; channel++) {
+                        var samples = audioBuffer.getChannelData(channel);
+                        for (var si = 0; si < samples.length; si++) {
+                            var magnitude = Math.abs(samples[si]);
+                            if (magnitude > samplePeak) samplePeak = magnitude;
+                        }
+                    }
+                    buffers[midi] = { buffer: audioBuffer, peak: Math.max(samplePeak, 0.0001) };
+                }));
+                soundFontDecoded = { ctx: ctx, buffers: buffers, midis: midis };
+                soundFontDecodedName = name;
+                return soundFontDecoded;
+            }
+
+            function playSample(when, sample, ratio, dur, velocity) {
+                var source = ctx.createBufferSource();
+                source.buffer = sample.buffer;
+                source.playbackRate.value = ratio;
                 var gain = ctx.createGain();
-                var attack = 0.012;
-                var peak = velocity;
-                var overtoneRatio = 2;
-                var overtoneGain = 0.13;
-                var overtoneDecay = 0.7;
-                var isViolin = instrument === 'violin';
-
-                if (instrument === 'guitar') {
-                    osc.type = isMelody ? 'triangle' : 'sawtooth';
-                    attack = 0.006;
-                    peak = velocity * 0.9;
-                    overtoneGain = 0.09;
-                    overtoneDecay = 0.45;
-                } else if (instrument === 'kalimba') {
-                    osc.type = 'sine';
-                    attack = 0.004;
-                    peak = velocity * 0.95;
-                    overtoneRatio = 3.01;
-                    overtoneGain = 0.24;
-                    overtoneDecay = 0.38;
-                } else if (isViolin) {
-                    osc.type = 'sawtooth';
-                    attack = 0.075;
-                    peak = velocity * 0.55;
-                    overtoneGain = 0;
-                } else {
-                    // 默认：钢琴
-                    osc.type = isMelody ? 'sine' : 'triangle';
-                }
-
-                attack = Math.min(attack, Math.max(0.003, dur * 0.45));
-                osc.frequency.value = freq;
-                if (instrument === 'violin') {
-                    var filter = ctx.createBiquadFilter();
-                    filter.type = 'lowpass';
-                    filter.frequency.value = Math.max(800, Math.min(3500, freq * 4));
-                    filter.Q.value = 0.7;
-                    osc.connect(filter);
-                    filter.connect(gain);
-                } else {
-                    osc.connect(gain);
-                }
+                source.connect(gain);
                 gain.connect(master);
-                gain.gain.setValueAtTime(0.0001, when);
-                gain.gain.exponentialRampToValueAtTime(peak, when + attack);
-                if (instrument === 'violin') {
-                    gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak * 0.68), when + Math.min(dur * 0.6, 0.45));
-                }
+                // SoundFont 各音符采样响度不同，这里归一到统一峰值，再套用旋律 / 和弦力度。
+                var peak = Math.max(0.0001, velocity * 0.8 / sample.peak);
+                var hold = Math.max(0.02, Math.min(dur * 0.62, 0.9));
+                gain.gain.setValueAtTime(peak, when);
+                gain.gain.setValueAtTime(peak, when + hold);
                 gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-                osc.start(when);
-                osc.stop(when + dur + 0.03);
-
-                if (overtoneGain > 0 && overtoneRatio > 0 && (isMelody || instrument === 'kalimba' || instrument === 'guitar')) {
-                    var overtone = ctx.createOscillator();
-                    var overtoneGainNode = ctx.createGain();
-                    overtone.type = 'sine';
-                    overtone.frequency.value = freq * overtoneRatio;
-                    overtone.connect(overtoneGainNode);
-                    overtoneGainNode.connect(master);
-                    overtoneGainNode.gain.setValueAtTime(0.0001, when);
-                    overtoneGainNode.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * overtoneGain), when + 0.014);
-                    var overEnd = Math.max(0.05, Math.min(dur, dur * overtoneDecay));
-                    overtoneGainNode.gain.exponentialRampToValueAtTime(0.0001, when + overEnd);
-                    overtone.start(when);
-                    overtone.stop(when + overEnd + 0.03);
-                }
+                source.start(when);
+                source.stop(when + dur + 0.03);
             }
 
             function scheduleAll() {
+                var font = soundFontDecoded;
+                if (!font || font.ctx !== ctx) throw new Error('乐器采样尚未就绪');
                 startAt = ctx.currentTime + 0.08;
                 for (var ci = 0; ci < columns.length; ci++) {
                     var c = columns[ci];
@@ -2232,9 +2217,16 @@
                     var dur = Math.max(0.075, Math.min(1.5, (nextT - c.t) * 0.94));
                     for (var ni = 0; ni < c.notes.length; ni++) {
                         var n = c.notes[ni];
-                        var freq = 440 * Math.pow(2, (n.midi + transpose - 69) / 12);
-                        var velocity = n.melody ? 0.2 : 0.11;
-                        playTone(startAt + c.t, freq, dur, velocity, n.melody);
+                        var targetMidi = n.midi + transpose;
+                        var best = font.midis[0];
+                        var bestDiff = Math.abs(targetMidi - best);
+                        for (var mi = 1; mi < font.midis.length; mi++) {
+                            var diff = Math.abs(targetMidi - font.midis[mi]);
+                            if (diff < bestDiff) { best = font.midis[mi]; bestDiff = diff; }
+                        }
+                        var ratio = Math.pow(2, (targetMidi - best) / 12);
+                        var velocity = n.melody ? 0.24 : 0.14;
+                        playSample(startAt + c.t, font.buffers[best], ratio, dur, velocity);
                     }
                 }
             }
@@ -2281,6 +2273,8 @@
                 if (!ctx) {
                     makeContext();
                     if (ctx.state === 'suspended') await ctx.resume();
+                    await loadInstrumentSamples(instrument);
+                    if (!ctx) return;
                     scheduleAll();
                     setUi('playing');
                     rafId = requestAnimationFrame(tick);
@@ -2292,10 +2286,16 @@
             }
 
             btn.addEventListener('click', async function () {
+                if (loading) return;
                 try {
                     if (!ctx) {
+                        loading = true;
+                        btn.disabled = true;
+                        if (label) label.textContent = '加载乐器…';
                         updateProgress(0);
                         await start();
+                        loading = false;
+                        btn.disabled = columns.length === 0;
                     } else if (ctx.state === 'running') {
                         await ctx.suspend();
                         if (rafId) cancelAnimationFrame(rafId);
@@ -2305,10 +2305,12 @@
                         await start();
                     }
                 } catch (err) {
+                    loading = false;
                     if (ctx) { try { ctx.close(); } catch (e) { } }
                     ctx = null;
                     master = null;
                     rafId = 0;
+                    btn.disabled = columns.length === 0;
                     setUi('idle');
                     alert('播放失败：' + (err && err.message ? err.message : err));
                 }
