@@ -140,7 +140,8 @@ public class SkyScoreConverter
         if (song.ValueKind != JsonValueKind.Object)
             return sheet;
 
-        sheet.Title = GetString(song, "name", "未命名");
+        sheet.Title = GetString(song, "name", "未命名").Trim().TrimEnd('。').Trim();
+        if (string.IsNullOrWhiteSpace(sheet.Title)) sheet.Title = "未命名";
         sheet.Author = GetString(song, "author", "");
         sheet.TranscribedBy = GetString(song, "transcribedBy", "");
         sheet.Bpm = song.TryGetProperty("bpm", out var bpmProp) && bpmProp.TryGetDouble(out var b) && b > 0
