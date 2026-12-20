@@ -1444,6 +1444,23 @@
             font-size: 10.5px;
         }
 
+    .existing-scores-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 350px;
+        padding-right: 2px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .existing-scores-empty {
+        margin: 0;
+        color: var(--app-muted);
+        font-size: 11.5px;
+        line-height: 1.6;
+    }
+
     .existing-score-item {
         display: flex;
         align-items: center;
@@ -1455,6 +1472,7 @@
         background: var(--app-surface);
         color: var(--app-text);
         text-align: left;
+        text-decoration: none;
         cursor: pointer;
         transition: border-color .15s ease, background-color .15s ease;
     }
@@ -2203,18 +2221,33 @@
                     <div class="existing-scores-panel" id="existingScoresPanel" role="region" aria-label="已有乐谱列表" hidden>
                         <div class="existing-scores-head">
                             <strong>已有乐谱</strong>
-                            <span>点选后自动填入推荐拍号与速度</span>
+                            <span>点选即可打开已保存的谱面与设置</span>
                         </div>
-                        <button type="button" class="existing-score-item" data-existing-score="beyond-the-timeline" data-score-file="@Url.Content("~/scores/beyond-the-timeline.json")" data-time-signature="3/4-wide" data-bpm="560.75">
-                            <span class="existing-score-icon" aria-hidden="true">♫</span>
-                            <span class="existing-score-main">
-                                <span class="existing-score-title">Beyond The Timeline</span>
-                                <span class="existing-score-meta">plum · 制谱：枯木需要头发</span>
-                                <span class="existing-score-tags">3/4 宽版 · 12 格 · 560.75 BPM</span>
-                            </span>
-                            <span class="existing-score-arrow" aria-hidden="true">→</span>
-                        </button>
-                        <p class="existing-scores-status" id="existingScoresStatus" aria-live="polite"></p>
+                        @{
+                            var existingScores = Model.ExistingScores;
+                        }
+                        @if (existingScores.Count == 0)
+                        {
+                            <p class="existing-scores-empty">暂无站长添加的乐谱。</p>
+                        }
+                        else
+                        {
+                            <div class="existing-scores-list">
+                                @foreach (var existing in existingScores)
+                                {
+                                    var existingSignature = existing.TimeSignature == "3/4-wide" ? "3/4 宽版" : existing.TimeSignatureLabel;
+                                    <a class="existing-score-item" asp-page="/Index" asp-route-scoreId="@existing.Id">
+                                        <span class="existing-score-icon" aria-hidden="true">♫</span>
+                                        <span class="existing-score-main">
+                                            <span class="existing-score-title">@existing.Title</span>
+                                            <span class="existing-score-meta">@existing.Author@(string.IsNullOrWhiteSpace(existing.TranscribedBy) ? "" : " · 制谱：" + existing.TranscribedBy)</span>
+                                            <span class="existing-score-tags">@existingSignature · @existing.SlotsPerMeasure 格 · @existing.Bpm.ToString("0.##") BPM@(string.IsNullOrWhiteSpace(existing.BackgroundImage) ? "" : " · 含背景图")</span>
+                                        </span>
+                                        <span class="existing-score-arrow" aria-hidden="true">→</span>
+                                    </a>
+                                }
+                            </div>
+                        }
                     </div>
 
                     <div class="field-grid">
@@ -3947,14 +3980,11 @@
             }
         })();
 
-        // 已有乐谱：载入内置乐谱，并填好这首谱需要的拍号和速度。
+        // 已有乐谱：展开站长保存的乐谱列表；点选后由服务端完整载入谱面、背景和设置。
         (function () {
             var existingBtn = document.getElementById('existingScoresBtn');
             var existingPanel = document.getElementById('existingScoresPanel');
             if (!existingBtn || !existingPanel) return;
-
-            var statusEl = document.getElementById('existingScoresStatus');
-            var loading = false;
 
             function setExistingPanelOpen(open) {
                 existingPanel.hidden = !open;
@@ -3977,47 +4007,6 @@
                     existingBtn.focus();
                 }
             });
-
-            var items = existingPanel.querySelectorAll('[data-existing-score]');
-            for (var i = 0; i < items.length; i++) {
-                items[i].addEventListener('click', async function () {
-                    if (loading) return;
-                    var rawInput = document.getElementById('RawJsonInput');
-                    var fileInput = document.getElementById('ScoreFile');
-                    var timeSignatureInput = document.getElementById('timeSignature');
-                    var bpmInput = document.getElementById('BpmOverride');
-                    var titleInput = document.getElementById('ScoreTitleOverride');
-                    var quickGenerateBtn = document.querySelector('.quick-generate-btn');
-                    if (!rawInput || !quickGenerateBtn) return;
-
-                    loading = true;
-                    this.disabled = true;
-                    if (statusEl) {
-                        statusEl.classList.remove('is-error');
-                        statusEl.textContent = '正在载入已有乐谱…';
-                    }
-
-                    try {
-                        var response = await fetch(this.dataset.scoreFile);
-                        if (!response.ok) throw new Error('HTTP ' + response.status);
-                        rawInput.value = await response.text();
-                        rawInput.dataset.autofilled = '1';
-                        if (fileInput) fileInput.value = '';
-                        if (timeSignatureInput) timeSignatureInput.value = this.dataset.timeSignature || '4/4';
-                        if (bpmInput) bpmInput.value = this.dataset.bpm || '';
-                        if (titleInput) titleInput.value = '';
-                        if (statusEl) statusEl.textContent = '已载入，正在生成谱面…';
-                        quickGenerateBtn.click();
-                    } catch (err) {
-                        loading = false;
-                        this.disabled = false;
-                        if (statusEl) {
-                            statusEl.classList.add('is-error');
-                            statusEl.textContent = '载入失败：' + (err && err.message ? err.message : err);
-                        }
-                    }
-                });
-            }
         })();
 
         // 添加到乐谱：游客需要填写名称；站长登录后直接归入「我的乐谱」。

@@ -22,6 +22,11 @@ public class IndexModel : PageModel
     }
 
     public bool IsOwner => ScoreLibraryAccess.IsOwner(HttpContext, _configuration);
+    public List<SavedScore> ExistingScores => _scoreLibrary.GetAll()
+        .Where(s => s.Category == ScoreLibraryRoles.Owner)
+        .OrderByDescending(s => s.IsBuiltIn)
+        .ThenByDescending(s => s.CreatedAtUtc)
+        .ToList();
 
     private const string ScoreContentKey = "Sky.ScoreContent";
     private const string ScoreNameKey = "Sky.ScoreFileName";
