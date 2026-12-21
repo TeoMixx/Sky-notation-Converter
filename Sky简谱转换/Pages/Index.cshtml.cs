@@ -53,6 +53,10 @@ public class IndexModel : PageModel
     [BindProperty]
     public int SlotsPerMeasure { get; set; } = 8;
 
+    /// <summary>谱面自己的时间对齐模型。保存后固定，不会随全局默认算法变化。</summary>
+    [BindProperty]
+    public string TimingModel { get; set; } = ScoreTimingModels.Auto;
+
     /// <summary>每行显示多少个小节，默认 4。</summary>
     [BindProperty]
     public int MeasuresPerLine { get; set; } = 4;
@@ -148,6 +152,7 @@ public class IndexModel : PageModel
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
             NormalizeTimeSignatureSelection();
+            TimingModel = ScoreTimingModels.Normalize(saved.TimingModel);
             BpmOverride = saved.BpmOverride;
             MeasuresPerLine = Math.Clamp(saved.MeasuresPerLine, 1, 8);
             SheetWidth = Math.Clamp(saved.SheetWidth, 320, 3000);
@@ -191,6 +196,7 @@ public class IndexModel : PageModel
         if (BpmOverride.HasValue &&
             (!double.IsFinite(BpmOverride.Value) || BpmOverride.Value <= 0 || BpmOverride.Value > 10000))
             BpmOverride = null;
+        TimingModel = ScoreTimingModels.Normalize(TimingModel);
 
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
         BackgroundBlur = Math.Clamp(BackgroundBlur, 0, 20);
@@ -306,6 +312,7 @@ public class IndexModel : PageModel
                     BpmOverride = BpmOverride,
                     Bpm = Sheet.Bpm,
                     SlotsPerMeasure = SlotsPerMeasure,
+                    TimingModel = TimingModel,
                     Measures = Sheet.Measures.Count,
                     MeasuresPerLine = MeasuresPerLine,
                     SheetWidth = SheetWidth,
@@ -488,7 +495,7 @@ public class IndexModel : PageModel
             string? fallbackTitle = string.IsNullOrWhiteSpace(scoreName) || scoreName == "粘贴的 JSON"
                 ? null
                 : Path.GetFileNameWithoutExtension(scoreName);
-            Sheet = converter.ParseToSheet(content, 1.0, timeNumerator, SlotsPerMeasure, timeDenominator, fallbackTitle, BpmOverride);
+            Sheet = converter.ParseToSheet(content, 1.0, timeNumerator, SlotsPerMeasure, timeDenominator, fallbackTitle, BpmOverride, TimingModel);
             if (!string.IsNullOrWhiteSpace(ScoreTitleOverride))
                 Sheet.Title = ScoreTitleOverride.Trim();
             // 最后一行不足 MeasuresPerLine 时用空小节补齐，让最后一行也是四个小节位置。

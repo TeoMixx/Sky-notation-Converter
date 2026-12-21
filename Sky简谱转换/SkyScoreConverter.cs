@@ -4,6 +4,27 @@ using System.Text.Json;
 
 namespace Sky简谱转换;
 
+/// <summary>谱面时间对齐模型。已保存乐谱会记录自己的模型，后续新增算法不影响旧谱。</summary>
+public static class ScoreTimingModels
+{
+    /// <summary>旧版行为：优先从整数时间戳的 GCD 推断时间格，否则按 BPM 向下取整。</summary>
+    public const string Auto = "grid";
+    /// <summary>按 BPM 换算后四舍五入到最近拍位。</summary>
+    public const string Round = "round";
+    /// <summary>按 BPM 换算后向下取整到拍位。</summary>
+    public const string Floor = "floor";
+
+    public static string Normalize(string? value)
+    {
+        return (value ?? "").Trim().ToLowerInvariant() switch
+        {
+            Round => Round,
+            Floor => Floor,
+            _ => Auto
+        };
+    }
+}
+
 /// <summary>
 /// 简谱中的单个音：数字（1–7）+ 八度层级。
 /// 光遇 15 键的八度显示约定：低音 1~7 不带点，中音 1~7 上方 1 个点，高音 1 上方 2 个点。
@@ -120,7 +141,7 @@ public class SkyScoreConverter
     /// <param name="beatsPerMeasure">拍号分子，如 4/4 → 4、6/8 → 6。</param>
     /// <param name="slotsPerMeasure">每小节显示多少格（用户可自定义，默认 16）。</param>
     /// <param name="beatUnit">拍号分母，如 4/4 → 4、6/8 → 8。一小节的 bit 数 = 分子 × 16 ÷ 分母。</param>
-    public ParsedScoreSheet ParseToSheet(string rawJson, double beatScale = 1.0, int beatsPerMeasure = 4, int slotsPerMeasure = 16, int beatUnit = 4, string? fallbackTitle = null, double? bpmOverride = null)
+    public ParsedScoreSheet ParseToSheet(string rawJson, double beatScale = 1.0, int beatsPerMeasure = 4, int slotsPerMeasure = 16, int beatUnit = 4, string? fallbackTitle = null, double? bpmOverride = null, string? timingModel = null)
     {
         beatsPerMeasure = Math.Clamp(beatsPerMeasure, 1, 32);
         beatUnit = Math.Clamp(beatUnit, 1, 32);
@@ -221,13 +242,15 @@ public class SkyScoreConverter
         if (grouped.Count == 0)
             return sheet;
 
-        // Sky Studio 的时间戳有时会被取整到整数毫秒（例如 bpm=313 时实际间隔是 191ms，
-        // 而不是 60000/313≈191.693ms）。直接用 BPM 浮点换算会逐渐错位，最终把音符
-        // 挤进错误的小节。优先从整数时间戳的 GCD 推断实际时间格；检查不通过时再
-        // 沿用元数据 BPM。BPM 覆盖值仍按原有规则改变时间缩放。
+        // 模型由每张谱面保存，切换模型不会改变其它已保存乐谱。
+        // Auto/Floor 使用旧的向下定位（Auto 还会先尝试整数时间网格）；
+        // Round 则把普通音符四舍五入到 BPM 网格的最近拍位。
+        string timing = ScoreTimingModels.Normalize(timingModel);
         double metadataMsPerBit = 60000.0 / Math.Max(0.001, sourceBpm);
-        double inferredMsPerBit = InferTimingUnitMs(grouped.Keys, metadataMsPerBit) ?? metadataMsPerBit;
-        double msPerBit = inferredMsPerBit * (sourceBpm / Math.Max(0.001, sheet.Bpm)) * Math.Max(0.001, beatScale);
+        double baseMsPerBit = timing == ScoreTimingModels.Auto
+            ? InferTimingUnitMs(grouped.Keys, metadataMsPerBit) ?? metadataMsPerBit
+            : metadataMsPerBit;
+        double msPerBit = baseMsPerBit * (sourceBpm / Math.Max(0.001, sheet.Bpm)) * Math.Max(0.001, beatScale);
         sheet.MillisecondsPerBit = msPerBit;
         // 用户规则：4/4 每小节 8 个数字（含休止），3/4 → 6，2/4 → 4，8/8 → 16，8/4 → 16。
         // 每个“数字格”对应 1 个原始 bit（十六分音符位），所以一小节的 bit 数 = slotsPerMeasure。
@@ -263,16 +286,17 @@ public class SkyScoreConverter
             i = runEnd + 1;
         }
 
-        // 每个时间点按它实际所属的 16 分格定位（floor + 小量浮点修正）。
-        // 这样 32 分音符不会被四舍五入挪到别的拍位，跨两格的 3 个 32 分音符
-        // 会变成“前一格 2 个 + 后一格 1 个”，和上面小节的拍列保持上下对齐。
+        // Auto/Floor 保持原先的 floor + 小量浮点修正；Round 对普通音符按最近拍位四舍五入，
+        // 32 分音符组仍按 floor 保留半格细分。
         var measureBuckets = new SortedDictionary<int, List<ScoreColumn>>();
         int order = 0;
 
         for (int i = 0; i < groupedItems.Count; i++)
         {
             double bitPos = Math.Max(0.0, (groupedItems[i].Key - startTime) / msPerBit);
-            int bitIndex = Math.Max(0, (int)Math.Floor(bitPos + 0.01));
+            int bitIndex = timing == ScoreTimingModels.Round && !isThirtySecond[i]
+                ? Math.Max(0, (int)Math.Round(bitPos, MidpointRounding.AwayFromZero))
+                : Math.Max(0, (int)Math.Floor(bitPos + 0.01));
             int measureIdx = bitIndex / measureBits;
             int bitOffset = bitIndex % measureBits;
             int slot = (int)((long)bitOffset * slotsPerMeasure / measureBits);

@@ -26,6 +26,8 @@ public sealed class SavedScore
     public string ContributorName { get; set; } = "";
     public string TimeSignature { get; set; } = "4/4";
     public string TimeSignatureLabel { get; set; } = "4/4";
+    /// <summary>保存时固定的排版模型；旧记录迁移为 Auto，后续算法变化不会影响它。</summary>
+    public string? TimingModel { get; set; }
     public double? BpmOverride { get; set; }
     public double Bpm { get; set; } = 120;
     public int SlotsPerMeasure { get; set; } = 8;
@@ -194,6 +196,7 @@ public sealed class ScoreLibraryStore
                 existing.TranscribedBy = candidate.TranscribedBy;
                 existing.TimeSignature = candidate.TimeSignature;
                 existing.TimeSignatureLabel = candidate.TimeSignatureLabel;
+                existing.TimingModel = ScoreTimingModels.Normalize(candidate.TimingModel);
                 existing.BpmOverride = candidate.BpmOverride;
                 existing.Bpm = candidate.Bpm;
                 existing.SlotsPerMeasure = candidate.SlotsPerMeasure;
@@ -240,6 +243,7 @@ public sealed class ScoreLibraryStore
             existing.TranscribedBy = candidate.TranscribedBy;
             existing.TimeSignature = candidate.TimeSignature;
             existing.TimeSignatureLabel = candidate.TimeSignatureLabel;
+            existing.TimingModel = ScoreTimingModels.Normalize(candidate.TimingModel);
             existing.BpmOverride = candidate.BpmOverride;
             existing.Bpm = candidate.Bpm;
             existing.SlotsPerMeasure = candidate.SlotsPerMeasure;
@@ -336,12 +340,33 @@ public sealed class ScoreLibraryStore
 
         try
         {
-            if (MigrateBuiltInLocked()) SaveLocked();
+            bool changed = EnsureTimingModelsLocked();
+            if (MigrateBuiltInLocked()) changed = true;
+            if (EnsureTimingModelsLocked()) changed = true;
+            if (changed) SaveLocked();
         }
         catch
         {
             // 内置切换或种子读取失败不影响乐谱库的其余功能。
         }
+    }
+
+    /// <summary>
+    /// 给缺少模型的旧记录固定当时的默认算法（整数网格 Auto）。只写模型字段，
+    /// 不重新计算 RawScore，也不修改任何排版、颜色或背景。
+    /// </summary>
+    private bool EnsureTimingModelsLocked()
+    {
+        bool changed = false;
+        foreach (var score in _scores!)
+        {
+            if (string.IsNullOrWhiteSpace(score.TimingModel))
+            {
+                score.TimingModel = ScoreTimingModels.Auto;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /// <summary>
