@@ -560,6 +560,10 @@
                             {
                                 <span class="score-badge">含背景图</span>
                             }
+                            @if (score.IsBuiltIn)
+                            {
+                                <span class="score-badge">可自定义</span>
+                            }
                         </div>
                         <p class="score-credits">
                             @if (!string.IsNullOrWhiteSpace(score.Author))
