@@ -3063,7 +3063,11 @@
                 echoFeedback.gain.value = 0.42;
                 var echoWet = ctx.createGain();
                 echoWet.gain.value = 0.24;
-                dynamics.connect(echoDelay);
+                // 小提琴使用逐音收尾：不把上一个音的反馈回声带到下一个音开始之后。
+                var echoSend = ctx.createGain();
+                echoSend.gain.value = instrument === 'violin' ? 0 : 1;
+                dynamics.connect(echoSend);
+                echoSend.connect(echoDelay);
                 echoDelay.connect(echoTone);
                 echoTone.connect(echoWet);
                 echoWet.connect(ctx.destination);
@@ -3112,14 +3116,15 @@
                 gain.connect(master);
                 // SoundFont 各音符采样响度不同，这里归一到统一峰值，再套用旋律 / 和弦力度。
                 var peak = Math.max(0.0001, velocity * 0.8 / sample.peak);
-                var holdRatio = instrument === 'violin' ? 0.8 : 0.62;
-                var holdMax = instrument === 'violin' ? 1.8 : 0.9;
-                var hold = Math.max(0.02, Math.min(dur * holdRatio, holdMax));
+                var isViolin = instrument === 'violin';
+                var hold = isViolin
+                    ? Math.max(0.005, Math.min(dur * 0.9, dur - 0.025))
+                    : Math.max(0.02, Math.min(dur * 0.62, 0.9));
                 gain.gain.setValueAtTime(peak, when);
                 gain.gain.setValueAtTime(peak, when + hold);
                 gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
                 source.start(when);
-                source.stop(when + dur + 0.03);
+                source.stop(when + dur + (isViolin ? 0 : 0.03));
             }
 
             function scheduleColumn(ci) {
@@ -3144,15 +3149,14 @@
                     var ratio = Math.pow(2, (targetMidi - best) / 12);
                     var velocity = n.melody ? 0.24 : 0.14;
                     var sample = font.buffers[best];
-                    var ring = gap + releaseTail;
-                    if (isViolin) ring = Math.max(0.6, ring);
-                    else ring = Math.max(0.18, ring);
-                    if (isViolin) ring = Math.min(ring, 2.8);
+                    var ring = isViolin ? gap : Math.max(0.18, gap + releaseTail);
                     var dur = Math.min(sample.buffer.duration, ring);
                     if (isViolin) {
-                        // 小提琴：让音与音之间保留重叠，并叠一层轻微失谐的音色，听起来更饱满。
+                        // 小提琴：每个音在下一个音开始时收住，叠一层轻微失谐的音色保持饱满；
+                        // 两层都必须在下一个音开始前结束，不把上一个音带过去。
+                        var secondDur = Math.max(0.01, dur - 0.012);
                         playSample(when, sample, ratio, dur, velocity * 0.82);
-                        playSample(when + 0.012, sample, ratio * 1.003, dur, velocity * 0.54);
+                        playSample(when + 0.012, sample, ratio * 1.003, secondDur, velocity * 0.54);
                     } else {
                         playSample(when, sample, ratio, dur, velocity);
                     }
