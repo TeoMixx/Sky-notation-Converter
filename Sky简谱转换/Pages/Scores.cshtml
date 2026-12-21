@@ -556,7 +556,11 @@
                             {
                                 <span class="score-badge">站长内置</span>
                             }
-                            @if (!string.IsNullOrWhiteSpace(score.BackgroundImage))
+                            else
+                            {
+                                <span class="score-badge">站长添加</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(score.BackgroundImage) && score.BackgroundOpacity > 0)
                             {
                                 <span class="score-badge">含背景图</span>
                             }
@@ -641,7 +645,7 @@
                             <div class="score-title-row">
                                 <h3 class="score-title">@score.Title</h3>
                                 <span class="score-badge">游客</span>
-                                @if (!string.IsNullOrWhiteSpace(score.BackgroundImage))
+                                @if (!string.IsNullOrWhiteSpace(score.BackgroundImage) && score.BackgroundOpacity > 0)
                                 {
                                     <span class="score-badge">含背景图</span>
                                 }

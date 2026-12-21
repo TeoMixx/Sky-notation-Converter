@@ -2446,7 +2446,7 @@
                                         <span class="existing-score-main">
                                             <span class="existing-score-title">@existing.Title</span>
                                             <span class="existing-score-meta">@existing.Author@(string.IsNullOrWhiteSpace(existing.TranscribedBy) ? "" : " · 制谱：" + existing.TranscribedBy)</span>
-                                            <span class="existing-score-tags">@existingSignature · @existing.SlotsPerMeasure 格 · @existing.Bpm.ToString("0.##") BPM · 约 @existing.EstimatedDurationText@(string.IsNullOrWhiteSpace(existing.BackgroundImage) ? "" : " · 含背景图")</span>
+                                            <span class="existing-score-tags">@existingSignature · @existing.SlotsPerMeasure 格 · @existing.Bpm.ToString("0.##") BPM · 约 @existing.EstimatedDurationText@(string.IsNullOrWhiteSpace(existing.BackgroundImage) || existing.BackgroundOpacity <= 0 ? "" : " · 含背景图")</span>
                                         </span>
                                         <span class="existing-score-arrow" aria-hidden="true">→</span>
                                     </a>
