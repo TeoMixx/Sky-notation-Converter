@@ -2261,7 +2261,7 @@
                         }
                         @if (existingScores.Count == 0)
                         {
-                            <p class="existing-scores-empty">暂无站长添加的乐谱。</p>
+                            <p class="existing-scores-empty">暂无内置乐谱。</p>
                         }
                         else
                         {
@@ -2269,7 +2269,7 @@
                                 @foreach (var existing in existingScores)
                                 {
                                     var existingSignature = existing.TimeSignature == "3/4-wide" ? "3/4 宽版" : existing.TimeSignatureLabel;
-                                    <a class="existing-score-item" asp-page="/Index" asp-route-scoreId="@existing.Id">
+                                    <a class="existing-score-item" asp-page="/Index" asp-route-scoreId="@existing.Id" asp-route-manage="1">
                                         <span class="existing-score-icon" aria-hidden="true">♫</span>
                                         <span class="existing-score-main">
                                             <span class="existing-score-title">@existing.Title</span>

@@ -26,7 +26,7 @@ public class IndexModel : PageModel
     [BindProperty]
     public bool GuestScoreView { get; set; }
     public List<SavedScore> ExistingScores => _scoreLibrary.GetAll()
-        .Where(s => s.Category == ScoreLibraryRoles.Owner)
+        .Where(s => s.Category == ScoreLibraryRoles.Owner && s.IsBuiltIn)
         .OrderByDescending(s => s.IsBuiltIn)
         .ThenByDescending(s => s.CreatedAtUtc)
         .ToList();
@@ -135,7 +135,8 @@ public class IndexModel : PageModel
             }
 
             bool isOwner = IsOwner;
-            EditingScoreId = isOwner && Request.Query["manage"] == "1" ? saved.Id : null;
+            // 内置谱由站长直接改排版；即使从旧链接/自带 manage 参数打开，也不会误走「添加到乐谱」。
+            EditingScoreId = isOwner && (saved.IsBuiltIn || Request.Query["manage"] == "1") ? saved.Id : null;
             GuestScoreView = !isOwner;
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
