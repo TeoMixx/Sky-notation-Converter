@@ -152,7 +152,7 @@ public class ScoresModel : PageModel
     public string GetBadgeColorClass(string badge)
     {
         var text = (badge ?? "").Trim();
-        if (text == "站长内置" || text == "站长添加") return "score-badge-owner";
+        if (text.StartsWith("站长", StringComparison.Ordinal)) return "score-badge-owner";
         if (text.Contains("中等", StringComparison.Ordinal)) return "score-badge-medium";
         if (text.Contains("简单", StringComparison.Ordinal)) return "score-badge-easy";
         if (text.Contains("极难", StringComparison.Ordinal)) return "score-badge-extreme";
