@@ -147,6 +147,10 @@
             color: var(--app-accent);
         }
 
+    .library-theme-toggle {
+        gap: 5px;
+    }
+
     .library-login {
         position: relative;
     }
@@ -639,8 +643,11 @@
         }
 
         .score-actions {
-            width: 100%;
-            margin-left: 54px;
+            flex: 1 1 100%;
+            width: auto;
+            min-width: 0;
+            margin-left: 0;
+            padding-left: 54px;
             justify-content: flex-start;
         }
     }
@@ -663,6 +670,10 @@
             <p class="library-subtitle">站长和游客添加的乐谱都会保存在这里，所有访客都能看到。</p>
         </div>
         <div class="library-account">
+            <button type="button" class="library-account-btn library-theme-toggle" id="libraryThemeToggle" title="切换夜间 / 日间模式" aria-label="切换到日间模式">
+                <span id="libraryThemeIcon" aria-hidden="true">☀</span>
+                <span id="libraryThemeLabel">日间</span>
+            </button>
             @if (Model.IsOwner)
             {
                 <span class="library-role is-owner"><span class="library-role-dot" aria-hidden="true"></span>站长模式</span>
@@ -880,3 +891,28 @@
 
     <a class="library-back" asp-page="/Index">去首页排版新的谱面 →</a>
 </div>
+
+<script>
+    (function () {
+        var btn = document.getElementById('libraryThemeToggle');
+        if (!btn) return;
+        var icon = document.getElementById('libraryThemeIcon');
+        var label = document.getElementById('libraryThemeLabel');
+
+        function update(on) {
+            btn.setAttribute('aria-label', on ? '切换到日间模式' : '切换到夜间模式');
+            btn.title = '当前为' + (on ? '夜间模式' : '日间模式') + '；点击切换到' + (on ? '日间模式' : '夜间模式');
+            if (icon) icon.textContent = on ? '☀' : '☾';
+            if (label) label.textContent = on ? '日间' : '夜间';
+        }
+
+        var night = document.documentElement.classList.contains('night-mode');
+        update(night);
+        btn.addEventListener('click', function () {
+            night = !night;
+            document.documentElement.classList.toggle('night-mode', night);
+            try { localStorage.setItem('sky-night-mode', night ? '1' : '0'); } catch (e) { }
+            update(night);
+        });
+    })();
+</script>
