@@ -2195,11 +2195,6 @@
     }
 </style>
 
-@if (Model.NightMode)
-{
-    <script>document.documentElement.classList.add('night-mode');</script>
-}
-
 <div class="app-page" style="--sheet-width:@(Model.SheetWidth)px;">
     <section class="app-hero no-print">
         <div>
@@ -4169,6 +4164,7 @@
             var saved = null;
             try { saved = localStorage.getItem('sky-night-mode'); } catch (e) { }
             if (saved !== null) cb.checked = (saved === '1');
+            else cb.checked = true;
 
             applyNight(cb.checked);
 

@@ -73,7 +73,7 @@ public class IndexModel : PageModel
     public IFormFile? BackgroundImage { get; set; }
 
     [BindProperty]
-    public bool NightMode { get; set; }
+    public bool NightMode { get; set; } = true;
 
     /// <summary>是否在预览和导出的谱面中显示 16 分格参考线。默认关闭。</summary>
     [BindProperty]

@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Sky Studio 乐谱转简谱工具：支持 JSON、加密 JSON、ABC1/5，自动排版、背景图、夜间模式和 JPEG 导出。" />
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('sky-night-mode') !== '0')
+                    document.documentElement.classList.add('night-mode');
+            } catch (e) {
+                document.documentElement.classList.add('night-mode');
+            }
+        })();
+    </script>
     <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="apple-touch-icon" href="~/images/logo-128.png" />
     <title>@ViewData["Title"] - Sky简谱转换</title>

@@ -278,6 +278,41 @@ html.night-mode .app-footer a {
   color: #9ca3af;
 }
 
+html.night-mode {
+  background: #0f1115;
+  color-scheme: dark;
+}
+
+html.night-mode body {
+  background: #0f1115;
+  color: #e5e7eb;
+}
+
+html.night-mode .app-navbar {
+  border-color: #243041 !important;
+  background: rgba(17, 24, 35, .93) !important;
+}
+
+html.night-mode .privacy-doc {
+  border-color: #243041;
+  background: #111823;
+  color: #e5e7eb;
+  box-shadow: 0 30px 70px -50px rgba(0, 0, 0, .8);
+}
+
+html.night-mode .privacy-doc .privacy-updated {
+  color: #9ca3af;
+}
+
+html.night-mode .privacy-doc code {
+  background: #1f2937;
+  color: #f0b35a;
+}
+
+html.night-mode .privacy-doc a {
+  color: #f0b35a;
+}
+
 .privacy-doc {
   box-shadow: 0 30px 70px -50px rgba(15, 23, 42, .28);
 }
