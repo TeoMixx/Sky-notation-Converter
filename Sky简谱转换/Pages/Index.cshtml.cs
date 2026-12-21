@@ -22,6 +22,9 @@ public class IndexModel : PageModel
     }
 
     public bool IsOwner => ScoreLibraryAccess.IsOwner(HttpContext, _configuration);
+    /// <summary>游客从乐谱页打开已保存乐谱时，只显示右侧预览。</summary>
+    [BindProperty]
+    public bool GuestScoreView { get; set; }
     public List<SavedScore> ExistingScores => _scoreLibrary.GetAll()
         .Where(s => s.Category == ScoreLibraryRoles.Owner)
         .OrderByDescending(s => s.IsBuiltIn)
@@ -131,7 +134,9 @@ public class IndexModel : PageModel
                 return;
             }
 
-            EditingScoreId = IsOwner && Request.Query["manage"] == "1" ? saved.Id : null;
+            bool isOwner = IsOwner;
+            EditingScoreId = isOwner && Request.Query["manage"] == "1" ? saved.Id : null;
+            GuestScoreView = !isOwner;
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
             NormalizeTimeSignatureSelection();

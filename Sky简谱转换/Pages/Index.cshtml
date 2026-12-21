@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "简谱排版预览";
     bool hasPreviewArea = Model.Sheet != null || !string.IsNullOrEmpty(Model.ErrorMessage);
+    bool guestOnlyView = Model.GuestScoreView && Model.Sheet != null;
     string? retainedDisplayName = Model.RetainedScoreName == "粘贴的 JSON" ? "已粘贴的乐谱" : Model.RetainedScoreName;
     bool appearanceOpen = Model.HasRetainedBackground
         || !string.Equals(Model.MelodyColor, "#111111", StringComparison.OrdinalIgnoreCase)
@@ -424,6 +425,14 @@
         }
 
             .workspace.is-empty .preview-pane {
+                display: none;
+            }
+
+        .workspace.is-guest-view {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+            .workspace.is-guest-view .edit-panel {
                 display: none;
             }
 
@@ -2224,7 +2233,7 @@
         </div>
     </section>
 
-    <div class="workspace @(hasPreviewArea ? "has-preview" : "is-empty")">
+    <div class="workspace @(hasPreviewArea ? "has-preview" : "is-empty") @(guestOnlyView ? "is-guest-view" : "")">
         <section class="no-print edit-panel" aria-label="排版设置">
             <form method="post" enctype="multipart/form-data" class="control-card">
                 @if (!string.IsNullOrEmpty(Model.EditingScoreId))
@@ -2454,6 +2463,7 @@
                     <input type="hidden" id="AddToLibraryFlag" name="AddToLibrary" value="" />
                     <input type="hidden" id="ContributorName" name="ContributorName" value="" />
                     <input type="hidden" id="EditingScoreId" name="EditingScoreId" value="@Model.EditingScoreId" />
+                    <input type="hidden" name="GuestScoreView" value="@(Model.GuestScoreView ? "true" : "false")" />
                     <button type="submit" class="btn btn-primary btn-generate">生成谱面 <span aria-hidden="true">→</span></button>
                     <button type="submit" class="btn-add-library" id="addToLibraryBtn">@(string.IsNullOrEmpty(Model.EditingScoreId) ? "添加到乐谱" : "保存修改到乐谱")</button>
                     <p class="privacy-note">默认仅内存处理 · 添加到乐谱后公开可见 · <a asp-page="/Privacy">隐私说明</a></p>
