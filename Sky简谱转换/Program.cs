@@ -2,6 +2,10 @@ using Sky简谱转换;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 站长口令等本机密钥放在未提交的 appsettings.Local.json（或环境变量）里，
+// 不要写回已公开的 appsettings.json。
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false);
+
 // Add services to the container.
 builder.Services.AddRazorPages();
 builder.Services.AddSingleton<ScoreLibraryStore>();

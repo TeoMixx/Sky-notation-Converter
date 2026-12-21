@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -58,38 +60,64 @@ public sealed class SavedScore
     }
 }
 
-/// <summary>站长模式：通过口令设置一个本机 Cookie，用来区分站长添加和游客添加。</summary>
+/// <summary>站长模式：验证站长口令后签发带 HMAC 签名的 Cookie，防止游客伪造站长身份。</summary>
 public static class ScoreLibraryAccess
 {
     public const string OwnerCookieName = "sky-library-owner";
-    public const string DefaultOwnerKey = "sky-owner-2026";
+    private static readonly TimeSpan OwnerSessionLifetime = TimeSpan.FromDays(180);
 
-    public static string GetOwnerKey(IConfiguration configuration)
+    public static string? GetOwnerKey(IConfiguration configuration)
     {
         var configured = configuration["ScoreLibrary:OwnerKey"];
-        return string.IsNullOrWhiteSpace(configured) ? DefaultOwnerKey : configured.Trim();
+        return string.IsNullOrWhiteSpace(configured) ? null : configured.Trim();
     }
 
     public static bool IsValidOwnerKey(string? value, IConfiguration configuration)
     {
-        return !string.IsNullOrEmpty(value) &&
-            string.Equals(value.Trim(), GetOwnerKey(configuration), StringComparison.Ordinal);
+        var expected = GetOwnerKey(configuration);
+        if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(value)) return false;
+        var expectedBytes = Encoding.UTF8.GetBytes(expected);
+        var actualBytes = Encoding.UTF8.GetBytes(value.Trim());
+        return expectedBytes.Length == actualBytes.Length &&
+            CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+    }
+
+    private static string CreateOwnerCookieValue(string key, long expiresUnix)
+    {
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(key));
+        var payload = Encoding.UTF8.GetBytes("sky-owner|" + expiresUnix.ToString(CultureInfo.InvariantCulture));
+        return expiresUnix.ToString(CultureInfo.InvariantCulture) + "." + Convert.ToHexString(hmac.ComputeHash(payload));
     }
 
     public static bool IsOwner(HttpContext context, IConfiguration configuration)
     {
-        return string.Equals(context.Request.Cookies[OwnerCookieName], "1", StringComparison.Ordinal);
+        var cookie = context.Request.Cookies[OwnerCookieName];
+        if (string.IsNullOrEmpty(cookie)) return false;
+        var dot = cookie.IndexOf('.');
+        if (dot <= 0 || dot == cookie.Length - 1) return false;
+        if (!long.TryParse(cookie.AsSpan(0, dot), NumberStyles.None, CultureInfo.InvariantCulture, out var expiresUnix)) return false;
+        if (expiresUnix <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()) return false;
+        var key = GetOwnerKey(configuration);
+        if (string.IsNullOrEmpty(key)) return false;
+        var expectedSignature = CreateOwnerCookieValue(key, expiresUnix).Substring(dot + 1);
+        var actualBytes = Encoding.ASCII.GetBytes(cookie.Substring(dot + 1));
+        var expectedBytes = Encoding.ASCII.GetBytes(expectedSignature);
+        return actualBytes.Length == expectedBytes.Length &&
+            CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
     }
 
-    public static void SignIn(HttpContext context)
+    public static void SignIn(HttpContext context, IConfiguration configuration)
     {
-        context.Response.Cookies.Append(OwnerCookieName, "1", new CookieOptions
+        var key = GetOwnerKey(configuration);
+        if (string.IsNullOrEmpty(key)) return;
+        var expiresUnix = DateTimeOffset.UtcNow.Add(OwnerSessionLifetime).ToUnixTimeSeconds();
+        context.Response.Cookies.Append(OwnerCookieName, CreateOwnerCookieValue(key, expiresUnix), new CookieOptions
         {
             HttpOnly = true,
             IsEssential = true,
             SameSite = SameSiteMode.Lax,
             Path = "/",
-            MaxAge = TimeSpan.FromDays(365)
+            Expires = DateTimeOffset.FromUnixTimeSeconds(expiresUnix)
         });
     }
 

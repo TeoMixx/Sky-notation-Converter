@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 # Runtime score library data
 App_Data/
+
+# 本机站长登录口令，不要提交到仓库
+appsettings.Local.json

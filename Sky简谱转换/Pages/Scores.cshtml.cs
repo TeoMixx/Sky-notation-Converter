@@ -27,7 +27,7 @@ public class ScoresModel : PageModel
         {
             if (ScoreLibraryAccess.IsValidOwnerKey(ownerKey, _configuration))
             {
-                ScoreLibraryAccess.SignIn(HttpContext);
+                ScoreLibraryAccess.SignIn(HttpContext, _configuration);
                 return RedirectToPage();
             }
             LoginError = "站长口令不正确。";
@@ -49,7 +49,7 @@ public class ScoresModel : PageModel
     {
         if (ScoreLibraryAccess.IsValidOwnerKey(ownerKey, _configuration))
         {
-            ScoreLibraryAccess.SignIn(HttpContext);
+            ScoreLibraryAccess.SignIn(HttpContext, _configuration);
             return RedirectToPage();
         }
         return RedirectToPage(new { login = "failed" });

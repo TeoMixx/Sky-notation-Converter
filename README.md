@@ -3,7 +3,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Razor%20Pages-512BD4)](https://learn.microsoft.com/aspnet/core/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Build](https://github.com/TeoMixx/Sky-/actions/workflows/build.yml/badge.svg)](https://github.com/TeoMixx/Sky-/actions/workflows/build.yml)
+[![Build](https://github.com/TeoMixx/Sky-notation-Converter/actions/workflows/build.yml/badge.svg)](https://github.com/TeoMixx/Sky-notation-Converter/actions/workflows/build.yml)
 
 将 **Sky Studio** 乐谱转换为适合手机长图阅读的**简谱**。  
 支持普通/加密 JSON、ABC1/5 文本、背景图片、夜间模式和 JPEG 导出。
@@ -91,8 +91,8 @@ https://safeness-supply-wildlife.ngrok-free.dev/
 ### 从源码运行
 
 ```powershell
-git clone https://github.com/TeoMixx/Sky-.git
-cd Sky-
+git clone https://github.com/TeoMixx/Sky-notation-Converter.git
+cd Sky-notation-Converter
 dotnet run --project "Sky简谱转换\Sky简谱转换.csproj" --launch-profile http
 ```
 
