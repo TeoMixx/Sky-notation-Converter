@@ -367,6 +367,124 @@
         font-size: 10px;
     }
 
+    .score-badge-manager {
+        margin-top: 7px;
+    }
+
+        .score-badge-manager > summary {
+            display: inline-block;
+            padding: 2px 7px;
+            border: 1px dashed var(--app-border-strong);
+            border-radius: 7px;
+            color: var(--app-muted);
+            font-size: 10px;
+            font-weight: 600;
+            line-height: 1.5;
+            list-style: none;
+            cursor: pointer;
+            user-select: none;
+        }
+
+            .score-badge-manager > summary::-webkit-details-marker {
+                display: none;
+            }
+
+            .score-badge-manager > summary:hover,
+            .score-badge-manager > summary:focus-visible {
+                border-color: var(--app-accent);
+                color: var(--app-accent);
+                outline: none;
+            }
+
+            .score-badge-manager > summary::after {
+                content: " ▾";
+            }
+
+            .score-badge-manager[open] > summary::after {
+                content: " ▴";
+            }
+
+    .badge-manager-body {
+        display: grid;
+        gap: 7px;
+        margin-top: 7px;
+        padding: 8px;
+        border: 1px solid var(--app-border);
+        border-radius: 10px;
+        background: var(--app-surface-soft);
+    }
+
+    .badge-manager-current {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .badge-remove-form {
+        margin: 0;
+    }
+
+    .badge-manage-chip {
+        border-color: var(--app-border-strong);
+        background: var(--app-surface);
+        color: var(--app-muted);
+        font-family: inherit;
+        cursor: pointer;
+    }
+
+        .badge-manage-chip:hover {
+            border-color: #dc2626;
+            background: rgba(220, 38, 38, .08);
+            color: #b91c1c;
+        }
+
+    .badge-manager-empty {
+        color: var(--app-faint);
+        font-size: 10.5px;
+    }
+
+    .badge-manager-add {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin: 0;
+    }
+
+        .badge-manager-add input {
+            flex: 1 1 130px;
+            min-width: 0;
+            padding: 6px 8px;
+            border: 1px solid var(--app-border-strong);
+            border-radius: 8px;
+            background: var(--app-surface);
+            color: var(--app-text);
+            font: inherit;
+            font-size: 11px;
+        }
+
+        .badge-manager-add button {
+            flex: 0 0 auto;
+            padding: 6px 10px;
+            border: 1px solid var(--app-accent);
+            border-radius: 8px;
+            background: var(--app-accent-soft);
+            color: var(--app-accent);
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 650;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+            .badge-manager-add button:hover {
+                background: var(--app-accent);
+                color: #fff;
+            }
+
+    html.night-mode .badge-manager-add button:hover {
+        color: #23180a;
+    }
+
     .score-open {
         display: inline-flex;
         flex: 0 0 auto;
@@ -547,26 +665,15 @@
             @foreach (var score in Model.OwnerScores)
             {
                 var signatureLabel = score.TimeSignature == "3/4-wide" ? "3/4 宽版" : score.TimeSignatureLabel;
+                var cardBadges = Model.GetCardBadges(score);
                 <article class="score-card @(score.IsBuiltIn ? "is-builtin" : "")">
                     <div class="score-cover" aria-hidden="true">♫</div>
                     <div class="score-main">
                         <div class="score-title-row">
                             <h3 class="score-title">@score.Title</h3>
-                            @if (score.IsBuiltIn)
+                            @foreach (var badge in cardBadges)
                             {
-                                <span class="score-badge">站长内置</span>
-                            }
-                            else
-                            {
-                                <span class="score-badge">站长添加</span>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(score.BackgroundImage) && score.BackgroundOpacity > 0)
-                            {
-                                <span class="score-badge">含背景图</span>
-                            }
-                            @if (score.IsBuiltIn || Model.IsOwner)
-                            {
-                                <span class="score-badge">可自定义</span>
+                                <span class="score-badge">@badge</span>
                             }
                         </div>
                         <p class="score-credits">
@@ -596,6 +703,33 @@
                                 <span>站长添加 · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
                             }
                         </p>
+                        @if (Model.IsOwner)
+                        {
+                            <details class="score-badge-manager">
+                                <summary>管理标签</summary>
+                                <div class="badge-manager-body">
+                                    <div class="badge-manager-current">
+                                        @foreach (var badge in cardBadges)
+                                        {
+                                            <form method="post" asp-page-handler="RemoveCardBadge" class="badge-remove-form">
+                                                <input type="hidden" name="id" value="@score.Id" />
+                                                <input type="hidden" name="badgeText" value="@badge" />
+                                                <button type="submit" class="score-badge badge-manage-chip" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
+                                            </form>
+                                        }
+                                        @if (cardBadges.Count == 0)
+                                        {
+                                            <span class="badge-manager-empty">暂无标签</span>
+                                        }
+                                    </div>
+                                    <form method="post" asp-page-handler="AddCardBadge" class="badge-manager-add">
+                                        <input type="hidden" name="id" value="@score.Id" />
+                                        <input type="text" name="badgeText" maxlength="20" placeholder="新标签，例如：推荐" aria-label="新标签文字" />
+                                        <button type="submit">添加标签</button>
+                                    </form>
+                                </div>
+                            </details>
+                        }
                     </div>
                     <div class="score-actions">
                         @if (Model.IsOwner)
@@ -639,19 +773,15 @@
                 @foreach (var score in Model.GuestScores)
                 {
                     var signatureLabel = score.TimeSignature == "3/4-wide" ? "3/4 宽版" : score.TimeSignatureLabel;
+                    var cardBadges = Model.GetCardBadges(score);
                     <article class="score-card">
                         <div class="score-cover" aria-hidden="true">♫</div>
                         <div class="score-main">
                             <div class="score-title-row">
                                 <h3 class="score-title">@score.Title</h3>
-                                <span class="score-badge">游客</span>
-                                @if (!string.IsNullOrWhiteSpace(score.BackgroundImage) && score.BackgroundOpacity > 0)
+                                @foreach (var badge in cardBadges)
                                 {
-                                    <span class="score-badge">含背景图</span>
-                                }
-                                @if (Model.IsOwner)
-                                {
-                                    <span class="score-badge">可自定义</span>
+                                    <span class="score-badge">@badge</span>
                                 }
                             </div>
                             <p class="score-credits">
@@ -672,6 +802,33 @@
                                 <span class="score-chip score-duration">约 @score.EstimatedDurationText</span>
                             </div>
                             <p class="score-added">游客：@score.ContributorName · @score.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</p>
+                            @if (Model.IsOwner)
+                            {
+                                <details class="score-badge-manager">
+                                    <summary>管理标签</summary>
+                                    <div class="badge-manager-body">
+                                        <div class="badge-manager-current">
+                                            @foreach (var badge in cardBadges)
+                                            {
+                                                <form method="post" asp-page-handler="RemoveCardBadge" class="badge-remove-form">
+                                                    <input type="hidden" name="id" value="@score.Id" />
+                                                    <input type="hidden" name="badgeText" value="@badge" />
+                                                    <button type="submit" class="score-badge badge-manage-chip" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
+                                                </form>
+                                            }
+                                            @if (cardBadges.Count == 0)
+                                            {
+                                                <span class="badge-manager-empty">暂无标签</span>
+                                            }
+                                        </div>
+                                        <form method="post" asp-page-handler="AddCardBadge" class="badge-manager-add">
+                                            <input type="hidden" name="id" value="@score.Id" />
+                                            <input type="text" name="badgeText" maxlength="20" placeholder="新标签，例如：推荐" aria-label="新标签文字" />
+                                            <button type="submit">添加标签</button>
+                                        </form>
+                                    </div>
+                                </details>
+                            }
                         </div>
                         <div class="score-actions">
                             @if (Model.IsOwner)

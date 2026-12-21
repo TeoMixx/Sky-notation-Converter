@@ -46,6 +46,10 @@ public sealed class SavedScore
     public string RawScore { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
     public bool IsBuiltIn { get; set; }
+    /// <summary>站长在乐谱卡片上自行添加的标签。</summary>
+    public List<string> CustomBadges { get; set; } = new();
+    /// <summary>站长在卡片上隐藏的自动标签。</summary>
+    public List<string> HiddenBadges { get; set; } = new();
 
     /// <summary>按保存的 BPM、每小节格数和小节数估算的演奏时长（不包含播放结束后的回声余量）。</summary>
     [JsonIgnore]
@@ -270,6 +274,46 @@ public sealed class ScoreLibraryStore
             var existing = _scores!.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
             if (existing is null || existing.IsBuiltIn) return false;
             _scores!.Remove(existing);
+            SaveLocked();
+            return true;
+        }
+    }
+
+    /// <summary>站长在乐谱卡片上添加一个自定义标签（同名标签会重新显示）。</summary>
+    public bool AddCardBadge(string? id, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(text)) return false;
+        var badge = text.Trim();
+        lock (_gate)
+        {
+            EnsureLoaded();
+            var existing = _scores!.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+            if (existing is null) return false;
+            existing.CustomBadges ??= new List<string>();
+            existing.HiddenBadges ??= new List<string>();
+            existing.CustomBadges.RemoveAll(b => string.Equals(b, badge, StringComparison.OrdinalIgnoreCase));
+            existing.HiddenBadges.RemoveAll(b => string.Equals(b, badge, StringComparison.OrdinalIgnoreCase));
+            existing.CustomBadges.Add(badge);
+            SaveLocked();
+            return true;
+        }
+    }
+
+    /// <summary>站长删除乐谱卡片上的一个标签。</summary>
+    public bool RemoveCardBadge(string? id, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(text)) return false;
+        var badge = text.Trim();
+        lock (_gate)
+        {
+            EnsureLoaded();
+            var existing = _scores!.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+            if (existing is null) return false;
+            existing.CustomBadges ??= new List<string>();
+            existing.HiddenBadges ??= new List<string>();
+            existing.CustomBadges.RemoveAll(b => string.Equals(b, badge, StringComparison.OrdinalIgnoreCase));
+            if (!existing.HiddenBadges.Any(b => string.Equals(b, badge, StringComparison.OrdinalIgnoreCase)))
+                existing.HiddenBadges.Add(badge);
             SaveLocked();
             return true;
         }
