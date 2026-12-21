@@ -1116,6 +1116,314 @@
         display: none;
     }
 
+    .export-options-dialog {
+        width: min(440px, calc(100vw - 28px));
+        max-height: calc(100dvh - 32px);
+        padding: 0;
+        border: 1px solid var(--app-border);
+        border-radius: 18px;
+        background: var(--app-surface);
+        color: var(--app-text);
+        box-shadow: 0 30px 90px -25px rgba(15, 23, 42, .55);
+        overflow: auto;
+    }
+
+        .export-options-dialog::backdrop {
+            background: rgba(15, 23, 42, .48);
+            backdrop-filter: blur(4px);
+        }
+
+    .export-options-inner {
+        padding: 20px;
+    }
+
+    .export-options-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+        .export-options-head > div {
+            flex: 1;
+            min-width: 0;
+        }
+
+    .export-options-icon {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--app-accent-soft);
+        color: var(--app-accent);
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .export-options-dialog h2 {
+        margin: 0 0 3px;
+        color: var(--app-text);
+        font-size: 17px;
+        font-weight: 700;
+    }
+
+    .export-options-dialog p {
+        margin: 0;
+    }
+
+    .export-options-head p {
+        color: var(--app-muted);
+        font-size: 11.5px;
+        line-height: 1.55;
+    }
+
+    .export-options-close {
+        flex: 0 0 auto;
+        padding: 0 2px;
+        border: 0;
+        background: transparent;
+        color: var(--app-muted);
+        font: inherit;
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+        .export-options-close:hover {
+            color: var(--app-text);
+        }
+
+    .export-options-section {
+        margin-top: 14px;
+    }
+
+    .export-options-label {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--app-text-soft);
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .export-options-label-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+    }
+
+        .export-options-label-row .export-options-label {
+            margin: 0;
+        }
+
+    .export-bg-state {
+        color: var(--app-muted);
+        font-size: 10.5px;
+        text-align: right;
+    }
+
+    .export-theme-choice {
+        display: inline-flex;
+        gap: 3px;
+        padding: 3px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 10px;
+        background: var(--app-surface-soft);
+    }
+
+    .export-theme-option {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--app-muted);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+        .export-theme-option:hover {
+            color: var(--app-text);
+        }
+
+        .export-theme-option.is-active {
+            background: var(--app-accent);
+            color: #fff;
+        }
+
+    html.night-mode .export-theme-option.is-active {
+        color: #1a1206;
+    }
+
+    .export-color-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .export-color-card {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 8px 9px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 10px;
+        background: var(--app-surface-soft);
+        cursor: pointer;
+    }
+
+        .export-color-card:hover {
+            border-color: var(--app-accent);
+        }
+
+        .export-color-card input[type="color"] {
+            flex: 0 0 auto;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            cursor: pointer;
+        }
+
+    .export-color-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        color: var(--app-text-soft);
+        font-size: 11.5px;
+        font-weight: 650;
+        line-height: 1.3;
+    }
+
+    .export-color-hex {
+        color: var(--app-muted);
+        font-size: 10px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .export-link-btn {
+        width: max-content;
+        margin-top: 7px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--app-accent);
+        font: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+
+        .export-link-btn:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .export-link-btn:disabled {
+            opacity: .4;
+            cursor: default;
+            text-decoration: none;
+        }
+
+    .export-bg-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+    }
+
+        .export-bg-actions .export-link-btn {
+            margin-top: 0;
+        }
+
+    .export-file-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px 11px;
+        border: 1px solid var(--app-border-strong);
+        border-radius: 9px;
+        background: var(--app-surface-soft);
+        color: var(--app-text-soft);
+        font-size: 11.5px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+        .export-file-btn:hover {
+            border-color: var(--app-accent);
+            color: var(--app-accent);
+        }
+
+    .export-bg-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .export-bg-hint {
+        margin-top: 7px !important;
+        color: var(--app-muted);
+        font-size: 10.5px;
+        line-height: 1.5;
+    }
+
+    .export-options-error {
+        min-height: 15px;
+        margin-top: 4px !important;
+        color: #dc2626;
+        font-size: 11px;
+    }
+
+    .export-options-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .export-options-cancel,
+    .export-options-confirm {
+        padding: 8px 16px;
+        border-radius: 9px;
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 650;
+        cursor: pointer;
+    }
+
+    .export-options-cancel {
+        border: 1px solid var(--app-border-strong);
+        background: var(--app-surface);
+        color: var(--app-text-soft);
+    }
+
+    .export-options-confirm {
+        border: 1px solid var(--app-accent);
+        background: var(--app-accent);
+        color: #fff;
+    }
+
+    html.night-mode .export-options-confirm {
+        color: #1a1206;
+    }
+
     .privacy-note {
         margin: 0;
         color: var(--app-faint);
@@ -2714,7 +3022,10 @@
                             <span id="themeToggleIcon" aria-hidden="true">@(Model.NightMode ? "☀" : "☾")</span>
                             <span id="themeToggleLabel">@(Model.NightMode ? "日间" : "夜间")</span>
                         </button>
-                        <button type="button" class="btn btn-edit-score" id="editScoreBtn">编辑谱面</button>
+                        @if (!guestOnlyView)
+                        {
+                            <button type="button" class="btn btn-edit-score" id="editScoreBtn">编辑谱面</button>
+                        }
                         <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
                         <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
                     </div>
@@ -2939,6 +3250,70 @@
                         <div class="sheet-viewer-tip" aria-hidden="true">双指缩放 · 拖动查看 · 双击放大</div>
                     </div>
                 </dialog>
+
+                @if (guestOnlyView)
+                {
+                    <dialog class="export-options-dialog no-print" id="exportOptionsDialog" aria-labelledby="exportOptionsTitle">
+                        <div class="export-options-inner">
+                            <div class="export-options-head">
+                                <span class="export-options-icon" aria-hidden="true">✦</span>
+                                <div>
+                                    <h2 id="exportOptionsTitle">导出设置</h2>
+                                    <p>仅调整本次预览和导出的外观，不改动原乐谱或排版。</p>
+                                </div>
+                                <button type="button" class="export-options-close" id="exportOptionsClose" aria-label="关闭导出设置">×</button>
+                            </div>
+
+                            <div class="export-options-section">
+                                <span class="export-options-label">显示模式</span>
+                                <div class="export-theme-choice" role="group" aria-label="导出显示模式">
+                                    <button type="button" class="export-theme-option" id="exportThemeDay" aria-pressed="false">☀ 日间</button>
+                                    <button type="button" class="export-theme-option" id="exportThemeNight" aria-pressed="false">☾ 夜间</button>
+                                </div>
+                            </div>
+
+                            <div class="export-options-section">
+                                <span class="export-options-label">谱面颜色</span>
+                                <div class="export-color-grid">
+                                    <label class="export-color-card" for="exportMelodyColor">
+                                        <input type="color" id="exportMelodyColor" />
+                                        <span class="export-color-text">
+                                            <span>主旋律颜色</span>
+                                            <span class="export-color-hex" id="exportMelodyColorValue"></span>
+                                        </span>
+                                    </label>
+                                    <label class="export-color-card" for="exportChordColor">
+                                        <input type="color" id="exportChordColor" />
+                                        <span class="export-color-text">
+                                            <span>和弦颜色</span>
+                                            <span class="export-color-hex" id="exportChordColorValue"></span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <button type="button" class="export-link-btn" id="exportResetColors">恢复主题默认色</button>
+                            </div>
+
+                            <div class="export-options-section">
+                                <div class="export-options-label-row">
+                                    <span class="export-options-label">背景图</span>
+                                    <span class="export-bg-state" id="exportBackgroundState">当前没有背景图</span>
+                                </div>
+                                <div class="export-bg-actions">
+                                    <label class="export-file-btn" for="exportBackgroundFile">＋ 选择／更换图片</label>
+                                    <input class="export-bg-input" type="file" id="exportBackgroundFile" accept="image/png,image/jpeg,image/webp,image/gif" />
+                                    <button type="button" class="export-link-btn" id="exportRemoveBackground">移除背景</button>
+                                </div>
+                                <p class="export-bg-hint" id="exportBackgroundHint">支持 PNG / JPG / WebP / GIF，最大 5MB。</p>
+                                <p class="export-options-error" id="exportBackgroundError" role="alert"></p>
+                            </div>
+
+                            <div class="export-options-actions">
+                                <button type="button" class="export-options-cancel" id="exportOptionsCancel">取消</button>
+                                <button type="button" class="export-options-confirm" id="exportOptionsConfirm">导出 JPEG</button>
+                            </div>
+                        </div>
+                    </dialog>
+                }
 
                 <div class="sky-pad-dock no-print" id="skyPadDock" hidden aria-hidden="true" title="拖动可移动键位，双击可回到默认位置">
                     <div class="sky-pad-caption">
@@ -4597,7 +4972,7 @@
                 });
             }
 
-            btn.addEventListener('click', function () {
+            function startExport() {
                 if (btn.disabled) return;
                 var oldText = btn.textContent;
                 btn.disabled = true;
@@ -4618,6 +4993,15 @@
                     btn.disabled = false;
                     btn.textContent = oldText;
                 });
+            }
+
+            window.SkyExportJpegNow = startExport;
+            btn.addEventListener('click', function () {
+                if (document.getElementById('exportOptionsDialog') && typeof window.SkyOpenExportOptions === 'function') {
+                    window.SkyOpenExportOptions();
+                    return;
+                }
+                startExport();
             });
         })();
 
@@ -4652,6 +5036,7 @@
                 if (persist) {
                     try { localStorage.setItem('sky-night-mode', on ? '1' : '0'); } catch (e) { }
                 }
+                document.dispatchEvent(new CustomEvent('sky-theme-change', { detail: { night: on } }));
             }
 
             var saved = null;
@@ -4668,6 +5053,216 @@
             if (themeBtn) themeBtn.addEventListener('click', function () {
                 setNight(!cb.checked, true);
             });
+            window.SkyTheme = {
+                isNight: function () { return cb.checked; },
+                setNight: function (on) { setNight(on, true); }
+            };
+        })();
+
+        // 只读乐谱的导出小窗：只调整本次预览/导出的背景、字色和日夜模式，不改谱面排版。
+        (function () {
+            var dialog = document.getElementById('exportOptionsDialog');
+            var exportBtn = document.getElementById('exportJpegBtn');
+            var paper = document.querySelector('.sheet-paper');
+            if (!dialog || !exportBtn || !paper || !window.SkyTheme || typeof window.SkyExportJpegNow !== 'function') return;
+
+            var closeBtn = document.getElementById('exportOptionsClose');
+            var cancelBtn = document.getElementById('exportOptionsCancel');
+            var confirmBtn = document.getElementById('exportOptionsConfirm');
+            var dayBtn = document.getElementById('exportThemeDay');
+            var nightBtn = document.getElementById('exportThemeNight');
+            var melodyInput = document.getElementById('exportMelodyColor');
+            var chordInput = document.getElementById('exportChordColor');
+            var melodyValue = document.getElementById('exportMelodyColorValue');
+            var chordValue = document.getElementById('exportChordColorValue');
+            var resetColorsBtn = document.getElementById('exportResetColors');
+            var bgInput = document.getElementById('exportBackgroundFile');
+            var removeBgBtn = document.getElementById('exportRemoveBackground');
+            var bgState = document.getElementById('exportBackgroundState');
+            var bgHint = document.getElementById('exportBackgroundHint');
+            var bgError = document.getElementById('exportBackgroundError');
+            var maxBackgroundBytes = 5 * 1024 * 1024;
+            var originalStyle = null;
+            var originalNight = true;
+            var committed = false;
+            var bgReadToken = 0;
+
+            function normalizeHex(value) {
+                value = (value || '').trim();
+                if (/^#[0-9a-f]{3}$/i.test(value)) {
+                    return '#' + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2) + value.charAt(3) + value.charAt(3);
+                }
+                return /^#[0-9a-f]{6}$/i.test(value) ? value : '#111111';
+            }
+
+            function readColor(variable) {
+                return normalizeHex(getComputedStyle(paper).getPropertyValue(variable));
+            }
+
+            function syncColors() {
+                if (melodyInput) {
+                    var melody = readColor('--melody-color');
+                    melodyInput.value = melody;
+                    if (melodyValue) melodyValue.textContent = melody;
+                }
+                if (chordInput) {
+                    var chord = readColor('--acc-color');
+                    chordInput.value = chord;
+                    if (chordValue) chordValue.textContent = chord;
+                }
+            }
+
+            function syncTheme() {
+                var night = window.SkyTheme.isNight();
+                if (dayBtn) {
+                    dayBtn.classList.toggle('is-active', !night);
+                    dayBtn.setAttribute('aria-pressed', night ? 'false' : 'true');
+                }
+                if (nightBtn) {
+                    nightBtn.classList.toggle('is-active', night);
+                    nightBtn.setAttribute('aria-pressed', night ? 'true' : 'false');
+                }
+            }
+
+            function syncBackground() {
+                var image = getComputedStyle(paper).getPropertyValue('--bg-image').trim();
+                var hasBackground = !!image && image !== 'none';
+                if (bgState) bgState.textContent = hasBackground ? '已有背景图，可更换' : '当前没有背景图';
+                if (removeBgBtn) removeBgBtn.disabled = !hasBackground;
+            }
+
+            function resetBackgroundMessage() {
+                if (bgError) bgError.textContent = '';
+                if (bgHint) bgHint.textContent = '支持 PNG / JPG / WebP / GIF，最大 5MB。';
+            }
+
+            function openExportOptions() {
+                originalStyle = paper.getAttribute('style');
+                originalNight = window.SkyTheme.isNight();
+                committed = false;
+                bgReadToken++;
+                if (bgInput) bgInput.value = '';
+                if (confirmBtn) confirmBtn.disabled = false;
+                resetBackgroundMessage();
+                syncColors();
+                syncTheme();
+                syncBackground();
+                dialog.showModal();
+            }
+
+            function restorePreview() {
+                if (originalStyle === null) paper.removeAttribute('style');
+                else paper.setAttribute('style', originalStyle);
+                if (window.SkyTheme.isNight() !== originalNight) window.SkyTheme.setNight(originalNight);
+                syncColors();
+                syncBackground();
+            }
+
+            function bindColor(input, variable, valueEl) {
+                if (!input) return;
+                var onInput = function () {
+                    var value = normalizeHex(input.value);
+                    paper.style.setProperty(variable, value);
+                    if (valueEl) valueEl.textContent = value;
+                };
+                input.addEventListener('input', onInput);
+                input.addEventListener('change', onInput);
+            }
+
+            window.SkyOpenExportOptions = openExportOptions;
+
+            if (closeBtn) closeBtn.addEventListener('click', function () { dialog.close(); });
+            if (cancelBtn) cancelBtn.addEventListener('click', function () { dialog.close(); });
+            dialog.addEventListener('cancel', function (e) {
+                e.preventDefault();
+                dialog.close();
+            });
+            dialog.addEventListener('click', function (e) {
+                if (e.target === dialog) dialog.close();
+            });
+            dialog.addEventListener('close', function () {
+                bgReadToken++;
+                if (confirmBtn) confirmBtn.disabled = false;
+                if (!committed) restorePreview();
+                committed = false;
+            });
+
+            if (dayBtn) dayBtn.addEventListener('click', function () { window.SkyTheme.setNight(false); });
+            if (nightBtn) nightBtn.addEventListener('click', function () { window.SkyTheme.setNight(true); });
+            document.addEventListener('sky-theme-change', function () {
+                syncTheme();
+                syncColors();
+            });
+
+            bindColor(melodyInput, '--melody-color', melodyValue);
+            bindColor(chordInput, '--acc-color', chordValue);
+            if (resetColorsBtn) {
+                resetColorsBtn.addEventListener('click', function () {
+                    paper.style.removeProperty('--melody-color');
+                    paper.style.removeProperty('--acc-color');
+                    syncColors();
+                });
+            }
+
+            if (bgInput) {
+                bgInput.addEventListener('change', function () {
+                    var file = bgInput.files && bgInput.files[0];
+                    if (!file) return;
+                    if (bgError) bgError.textContent = '';
+                    if (file.type && file.type.indexOf('image/') !== 0) {
+                        if (bgError) bgError.textContent = '请选择图片文件（PNG / JPG / WebP / GIF）。';
+                        bgInput.value = '';
+                        return;
+                    }
+                    if (file.size > maxBackgroundBytes) {
+                        if (bgError) bgError.textContent = '图片过大（最大 5MB），请换一张。';
+                        bgInput.value = '';
+                        return;
+                    }
+
+                    var token = ++bgReadToken;
+                    if (confirmBtn) confirmBtn.disabled = true;
+                    var reader = new FileReader();
+                    reader.onload = function (e) {
+                        if (token !== bgReadToken) return;
+                        paper.style.setProperty('--bg-image', "url('" + e.target.result + "')");
+                        var opacity = parseFloat(paper.style.getPropertyValue('--bg-opacity'));
+                        if (!isFinite(opacity) || opacity <= 0) paper.style.setProperty('--bg-opacity', '0.3');
+                        if (bgHint) bgHint.textContent = '已选择：' + file.name + '（仅用于本次导出）';
+                        if (bgError) bgError.textContent = '';
+                        bgInput.value = '';
+                        if (confirmBtn) confirmBtn.disabled = false;
+                        syncBackground();
+                    };
+                    reader.onerror = function () {
+                        if (token !== bgReadToken) return;
+                        if (bgError) bgError.textContent = '读取图片失败，请重新选择。';
+                        if (confirmBtn) confirmBtn.disabled = false;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            if (removeBgBtn) {
+                removeBgBtn.addEventListener('click', function () {
+                    paper.style.setProperty('--bg-image', 'none');
+                    bgReadToken++;
+                    if (bgInput) bgInput.value = '';
+                    if (confirmBtn) confirmBtn.disabled = false;
+                    if (bgError) bgError.textContent = '';
+                    if (bgHint) bgHint.textContent = '本次导出将不显示背景图，可重新选择图片添加。';
+                    syncBackground();
+                });
+            }
+
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', function () {
+                    if (confirmBtn.disabled) return;
+                    committed = true;
+                    dialog.close();
+                    window.SkyExportJpegNow();
+                });
+            }
         })();
 
         // 参考线只在预览中即时切换；是否导出由同一个复选框随表单提交。
