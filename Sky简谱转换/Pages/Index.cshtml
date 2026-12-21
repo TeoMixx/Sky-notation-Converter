@@ -3117,9 +3117,9 @@
                 // SoundFont 各音符采样响度不同，这里归一到统一峰值，再套用旋律 / 和弦力度。
                 var peak = Math.max(0.0001, velocity * 0.8 / sample.peak);
                 var isViolin = instrument === 'violin';
-                var hold = isViolin
-                    ? Math.max(0.005, Math.min(dur * 0.9, dur - 0.025))
-                    : Math.max(0.02, Math.min(dur * 0.62, 0.9));
+                var holdRatio = isViolin ? 0.72 : 0.62;
+                var holdMax = isViolin ? 1.8 : 0.9;
+                var hold = Math.max(0.02, Math.min(dur * holdRatio, holdMax));
                 gain.gain.setValueAtTime(peak, when);
                 gain.gain.setValueAtTime(peak, when + hold);
                 gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
@@ -3135,7 +3135,7 @@
                 var isViolin = instrument === 'violin';
                 var releaseTail = instrument === 'piano' ? 0.8
                     : instrument === 'guitar' ? 0.4
-                    : instrument === 'kalimba' ? 0.5 : 0.55;
+                    : instrument === 'kalimba' ? 0.5 : 0.26;
                 var when = startAt + Math.max(0, c.t - startOffset);
                 for (var ni = 0; ni < c.notes.length; ni++) {
                     var n = c.notes[ni];
@@ -3149,11 +3149,10 @@
                     var ratio = Math.pow(2, (targetMidi - best) / 12);
                     var velocity = n.melody ? 0.24 : 0.14;
                     var sample = font.buffers[best];
-                    var ring = isViolin ? gap : Math.max(0.18, gap + releaseTail);
+                    var ring = Math.max(0.18, gap + releaseTail);
                     var dur = Math.min(sample.buffer.duration, ring);
                     if (isViolin) {
-                        // 小提琴：每个音在下一个音开始时收住，叠一层轻微失谐的音色保持饱满；
-                        // 两层都必须在下一个音开始前结束，不把上一个音带过去。
+                        // 小提琴：下一个音开始后只留一小段自然延音，随后收住；再叠一层轻微失谐的音色保持饱满。
                         var secondDur = Math.max(0.01, dur - 0.012);
                         playSample(when, sample, ratio, dur, velocity * 0.82);
                         playSample(when + 0.012, sample, ratio * 1.003, secondDur, velocity * 0.54);
