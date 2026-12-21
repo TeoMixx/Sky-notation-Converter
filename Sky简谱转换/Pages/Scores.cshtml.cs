@@ -155,6 +155,7 @@ public class ScoresModel : PageModel
         if (text == "站长内置" || text == "站长添加") return "score-badge-owner";
         if (text.Contains("中等", StringComparison.Ordinal)) return "score-badge-medium";
         if (text.Contains("简单", StringComparison.Ordinal)) return "score-badge-easy";
+        if (text.Contains("极难", StringComparison.Ordinal)) return "score-badge-extreme";
         if (text.Contains("困难", StringComparison.Ordinal)) return "score-badge-hard";
         return "";
     }
