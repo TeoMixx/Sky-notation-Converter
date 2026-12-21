@@ -1367,6 +1367,8 @@
 
     .sheet-stage {
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
         padding: 4px 4px 18px;
         scrollbar-width: thin;
         scrollbar-color: var(--app-border-strong) transparent;
@@ -1374,6 +1376,14 @@
 
     .sheet-stage .sheet-paper {
         max-width: none;
+    }
+
+    .sheet-swipe-hint {
+        display: none;
+        margin: 0 0 8px;
+        color: var(--app-muted);
+        font-size: 12px;
+        text-align: center;
     }
 
     /* 播放时在谱面上移动的红色播放线 */
@@ -2071,10 +2081,6 @@
             position: static;
         }
 
-        .sheet-stage .sheet-paper {
-            max-width: 100%;
-        }
-
         .hero-badges {
             padding-top: 20px;
         }
@@ -2187,6 +2193,10 @@
 
         .preview-stats {
             display: none;
+        }
+
+        .sheet-swipe-hint {
+            display: block;
         }
 
         .retained-hint {
@@ -2637,6 +2647,7 @@
                     </div>
                 </div>
 
+                <p class="sheet-swipe-hint no-print">↔ 左右滑动查看完整谱面</p>
                 <div class="sheet-stage">
                     <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")"
                          data-export-width="@Model.SheetWidth"
