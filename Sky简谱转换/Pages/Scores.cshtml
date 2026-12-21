@@ -489,33 +489,44 @@
         color: #23180a;
     }
 
-    /* 卡片徽章只按类型改变字体颜色，不改变原有边框、底色和字号。 */
+    /* 卡片徽章按类型使用同色系字色和淡底，不改原有边框与字号。 */
     .score-badge-owner {
         color: var(--app-accent);
+        background-color: rgba(180, 83, 9, .03);
     }
 
     .score-badge-medium {
         color: #806d00;
+        background-color: rgba(128, 109, 0, .03);
     }
 
     .score-badge-easy {
         color: #15803d;
+        background-color: rgba(21, 128, 61, .03);
     }
 
     .score-badge-hard {
         color: #b91c1c;
+        background-color: rgba(185, 28, 28, .03);
+    }
+
+    html.night-mode .score-badge-owner {
+        background-color: rgba(240, 179, 90, .12);
     }
 
     html.night-mode .score-badge-medium {
         color: #fde047;
+        background-color: rgba(253, 224, 71, .12);
     }
 
     html.night-mode .score-badge-easy {
         color: #4ade80;
+        background-color: rgba(74, 222, 128, .12);
     }
 
     html.night-mode .score-badge-hard {
         color: #f87171;
+        background-color: rgba(248, 113, 113, .12);
     }
 
     .score-open {
