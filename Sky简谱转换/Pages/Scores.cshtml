@@ -564,7 +564,7 @@
                             {
                                 <span class="score-badge">含背景图</span>
                             }
-                            @if (score.IsBuiltIn)
+                            @if (score.IsBuiltIn || Model.IsOwner)
                             {
                                 <span class="score-badge">可自定义</span>
                             }
@@ -648,6 +648,10 @@
                                 @if (!string.IsNullOrWhiteSpace(score.BackgroundImage) && score.BackgroundOpacity > 0)
                                 {
                                     <span class="score-badge">含背景图</span>
+                                }
+                                @if (Model.IsOwner)
+                                {
+                                    <span class="score-badge">可自定义</span>
                                 }
                             </div>
                             <p class="score-credits">
