@@ -1386,6 +1386,149 @@
         text-align: center;
     }
 
+    html.sheet-viewer-open {
+        overflow: hidden;
+    }
+
+    .sheet-viewer {
+        width: 100vw;
+        max-width: none;
+        height: 100dvh;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        background: #0b1119;
+        color: #f3f4f6;
+    }
+
+        .sheet-viewer[open] {
+            display: flex;
+        }
+
+        .sheet-viewer::backdrop {
+            background: rgba(0, 0, 0, .82);
+        }
+
+    .sheet-viewer-shell {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+    }
+
+    .sheet-viewer-bar {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 8px;
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+        border-bottom: 1px solid rgba(255, 255, 255, .1);
+        background: #101722;
+    }
+
+    .sheet-viewer-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        color: #f3f4f6;
+        font-size: 13px;
+        font-weight: 650;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .sheet-viewer-tools {
+        display: flex;
+        align-items: center;
+        flex: 0 0 auto;
+        gap: 4px;
+    }
+
+    .sheet-viewer-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 9px;
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 9px;
+        background: rgba(255, 255, 255, .06);
+        color: #f3f4f6;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+        .sheet-viewer-btn:active {
+            background: rgba(255, 255, 255, .16);
+        }
+
+        .sheet-viewer-btn:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+    .sheet-viewer-close {
+        font-size: 19px;
+    }
+
+    .sheet-viewer-zoom-label {
+        min-width: 38px;
+        color: #cbd5e1;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+    }
+
+    .sheet-viewer-viewport {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden;
+        background: #0b1119;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        overscroll-behavior: contain;
+    }
+
+        .sheet-viewer-viewport.is-panning {
+            cursor: grabbing;
+        }
+
+    .sheet-viewer-canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+        will-change: transform;
+    }
+
+        .sheet-viewer-canvas .sheet-paper {
+            margin: 0 !important;
+        }
+
+    .sheet-viewer-tip {
+        position: absolute;
+        left: 50%;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        z-index: 2;
+        padding: 5px 12px;
+        border: 1px solid rgba(255, 255, 255, .12);
+        border-radius: 999px;
+        background: rgba(15, 23, 42, .84);
+        color: #e5e7eb;
+        font-size: 11.5px;
+        white-space: nowrap;
+        pointer-events: none;
+        transform: translateX(-50%);
+        backdrop-filter: blur(4px);
+    }
+
     /* 播放时在谱面上移动的红色播放线 */
     .score-playhead {
         display: none;
@@ -2647,7 +2790,7 @@
                     </div>
                 </div>
 
-                <p class="sheet-swipe-hint no-print">↔ 左右滑动查看完整谱面</p>
+                <p class="sheet-swipe-hint no-print">↔ 左右滑动查看完整谱面 · 轻点谱面可放大查看</p>
                 <div class="sheet-stage">
                     <div class="sheet-paper shadow-sm @(Model.NightMode ? "night" : "") @(Model.IncludeGuides ? "" : "no-guides")"
                          data-export-width="@Model.SheetWidth"
@@ -2742,6 +2885,25 @@
                         </div>
                     </div>
                 </div>
+
+                <dialog class="sheet-viewer no-print" id="sheetViewer" aria-labelledby="sheetViewerTitle">
+                    <div class="sheet-viewer-shell">
+                        <div class="sheet-viewer-bar">
+                            <h2 class="sheet-viewer-title" id="sheetViewerTitle">@Model.Sheet.Title · 放大查看</h2>
+                            <div class="sheet-viewer-tools">
+                                <button type="button" class="sheet-viewer-btn" id="sheetViewerFit" aria-label="适应屏幕宽度">适应</button>
+                                <button type="button" class="sheet-viewer-btn" id="sheetViewerZoomOut" aria-label="缩小">−</button>
+                                <span class="sheet-viewer-zoom-label" id="sheetViewerZoomLabel">100%</span>
+                                <button type="button" class="sheet-viewer-btn" id="sheetViewerZoomIn" aria-label="放大">+</button>
+                                <button type="button" class="sheet-viewer-btn sheet-viewer-close" id="sheetViewerClose" aria-label="关闭放大预览">×</button>
+                            </div>
+                        </div>
+                        <div class="sheet-viewer-viewport" id="sheetViewerViewport" aria-label="放大查看谱面">
+                            <div class="sheet-viewer-canvas" id="sheetViewerCanvas"></div>
+                        </div>
+                        <div class="sheet-viewer-tip" aria-hidden="true">双指缩放 · 拖动查看 · 双击放大</div>
+                    </div>
+                </dialog>
 
                 <div class="sky-pad-dock no-print" id="skyPadDock" hidden aria-hidden="true" title="拖动可移动键位，双击可回到默认位置">
                     <div class="sky-pad-caption">
@@ -4731,6 +4893,232 @@
             });
             dialog.addEventListener('click', function (e) {
                 if (e.target === dialog) dialog.close();
+            });
+        })();
+
+        // 手机 / 平板：轻点谱面进入全屏查看，支持双指缩放、拖动与按钮缩放。
+        (function () {
+            var viewer = document.getElementById('sheetViewer');
+            var viewport = document.getElementById('sheetViewerViewport');
+            var canvas = document.getElementById('sheetViewerCanvas');
+            var paper = document.querySelector('.sheet-paper');
+            if (!viewer || !viewport || !canvas || !paper) return;
+
+            var closeBtn = document.getElementById('sheetViewerClose');
+            var fitBtn = document.getElementById('sheetViewerFit');
+            var zoomOutBtn = document.getElementById('sheetViewerZoomOut');
+            var zoomInBtn = document.getElementById('sheetViewerZoomIn');
+            var zoomLabel = document.getElementById('sheetViewerZoomLabel');
+
+            var pointers = {};
+            var scale = 1;
+            var tx = 0;
+            var ty = 0;
+            var fitScale = 1;
+            var minScale = 0.25;
+            var maxScale = 4;
+            var sheetWidth = 700;
+            var sheetHeight = 1;
+            var lastTapAt = 0;
+            var lastTapX = 0;
+            var lastTapY = 0;
+
+            function pointerCount() {
+                return Object.keys(pointers).length;
+            }
+
+            function buildViewerSheet() {
+                var clone = paper.cloneNode(true);
+                var marked = clone.querySelectorAll('.score-playhead, .is-note-selected, .is-edit-target');
+                for (var i = 0; i < marked.length; i++) marked[i].remove();
+                var ids = clone.querySelectorAll('[id]');
+                for (var j = 0; j < ids.length; j++) ids[j].removeAttribute('id');
+                clone.removeAttribute('id');
+                clone.classList.remove('editing');
+                clone.setAttribute('aria-hidden', 'true');
+                sheetWidth = Math.max(1, paper.getBoundingClientRect().width || paper.offsetWidth || 700);
+                clone.style.width = sheetWidth + 'px';
+                clone.style.maxWidth = 'none';
+                clone.style.margin = '0';
+                canvas.replaceChildren(clone);
+                sheetHeight = 1;
+            }
+
+            function constrainTransform() {
+                var vw = viewport.clientWidth;
+                var vh = viewport.clientHeight;
+                var sw = sheetWidth * scale;
+                var sh = sheetHeight * scale;
+                tx = sw <= vw ? (vw - sw) / 2 : Math.min(0, Math.max(vw - sw, tx));
+                ty = sh <= vh ? (vh - sh) / 2 : Math.min(0, Math.max(vh - sh, ty));
+            }
+
+            function renderViewer() {
+                canvas.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + scale + ')';
+                if (zoomLabel) zoomLabel.textContent = Math.round(scale * 100) + '%';
+                if (zoomOutBtn) zoomOutBtn.disabled = scale <= minScale + 0.0001;
+                if (zoomInBtn) zoomInBtn.disabled = scale >= maxScale - 0.0001;
+            }
+
+            function fitViewerWidth() {
+                var vw = viewport.clientWidth;
+                if (!vw || sheetHeight <= 1) return;
+                fitScale = Math.min(1, vw / sheetWidth);
+                minScale = fitScale;
+                maxScale = Math.max(4, fitScale * 6);
+                scale = fitScale;
+                tx = (vw - sheetWidth * scale) / 2;
+                ty = 0;
+                constrainTransform();
+                renderViewer();
+            }
+
+            function zoomAtPoint(nextScale, clientX, clientY) {
+                nextScale = Math.max(minScale, Math.min(maxScale, nextScale));
+                if (Math.abs(nextScale - scale) < 0.0005) return;
+                var rect = viewport.getBoundingClientRect();
+                var px = clientX - rect.left;
+                var py = clientY - rect.top;
+                var factor = nextScale / scale;
+                tx = px - (px - tx) * factor;
+                ty = py - (py - ty) * factor;
+                scale = nextScale;
+                constrainTransform();
+                renderViewer();
+            }
+
+            function zoomAtCenter(factor) {
+                var rect = viewport.getBoundingClientRect();
+                zoomAtPoint(scale * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+            }
+
+            function toggleZoomAt(clientX, clientY) {
+                if (scale > fitScale * 1.35) fitViewerWidth();
+                else zoomAtPoint(Math.min(maxScale, fitScale * 2.2), clientX, clientY);
+            }
+
+            function openSheetViewer() {
+                if (viewer.open || paper.classList.contains('editing')) return;
+                buildViewerSheet();
+                viewer.showModal();
+                document.documentElement.classList.add('sheet-viewer-open');
+                pointers = {};
+                sheetHeight = canvas.firstElementChild ? Math.max(1, canvas.firstElementChild.offsetHeight) : 1;
+                canvas.style.width = sheetWidth + 'px';
+                canvas.style.height = sheetHeight + 'px';
+                fitViewerWidth();
+            }
+
+            function closeSheetViewer() {
+                if (viewer.open) viewer.close();
+            }
+
+            if (closeBtn) closeBtn.addEventListener('click', closeSheetViewer);
+            if (fitBtn) fitBtn.addEventListener('click', fitViewerWidth);
+            if (zoomOutBtn) zoomOutBtn.addEventListener('click', function () { zoomAtCenter(1 / 1.25); });
+            if (zoomInBtn) zoomInBtn.addEventListener('click', function () { zoomAtCenter(1.25); });
+
+            viewer.addEventListener('close', function () {
+                document.documentElement.classList.remove('sheet-viewer-open');
+                pointers = {};
+                viewport.classList.remove('is-panning');
+            });
+
+            viewport.addEventListener('pointerdown', function (e) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                pointers[e.pointerId] = {
+                    x: e.clientX,
+                    y: e.clientY,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false
+                };
+                try { viewport.setPointerCapture(e.pointerId); } catch (err) { }
+                viewport.classList.add('is-panning');
+            });
+
+            viewport.addEventListener('pointermove', function (e) {
+                var p = pointers[e.pointerId];
+                if (!p) return;
+                if (Math.abs(e.clientX - p.startX) + Math.abs(e.clientY - p.startY) > 4) p.moved = true;
+                var ids = Object.keys(pointers);
+                if (ids.length === 1) {
+                    tx += e.clientX - p.x;
+                    ty += e.clientY - p.y;
+                    p.x = e.clientX;
+                    p.y = e.clientY;
+                    constrainTransform();
+                    renderViewer();
+                    return;
+                }
+                var other = null;
+                for (var i = 0; i < ids.length; i++) {
+                    if (String(ids[i]) !== String(e.pointerId)) { other = pointers[ids[i]]; break; }
+                }
+                if (!other) {
+                    p.x = e.clientX;
+                    p.y = e.clientY;
+                    return;
+                }
+                var oldDist = Math.hypot(p.x - other.x, p.y - other.y);
+                var newDist = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+                if (oldDist > 0.5 && newDist > 0.5) {
+                    var rect = viewport.getBoundingClientRect();
+                    var oldMidX = (p.x + other.x) / 2 - rect.left;
+                    var oldMidY = (p.y + other.y) / 2 - rect.top;
+                    var newMidX = (e.clientX + other.x) / 2 - rect.left;
+                    var newMidY = (e.clientY + other.y) / 2 - rect.top;
+                    var nextScale = Math.max(minScale, Math.min(maxScale, scale * (newDist / oldDist)));
+                    var factor = nextScale / scale;
+                    tx = newMidX - (oldMidX - tx) * factor;
+                    ty = newMidY - (oldMidY - ty) * factor;
+                    scale = nextScale;
+                    constrainTransform();
+                    renderViewer();
+                }
+                p.x = e.clientX;
+                p.y = e.clientY;
+            });
+
+            function endViewerPointer(e) {
+                var p = pointers[e.pointerId];
+                if (!p) return;
+                delete pointers[e.pointerId];
+                if (pointerCount() === 0) viewport.classList.remove('is-panning');
+                try { viewport.releasePointerCapture(e.pointerId); } catch (err) { }
+                if (e.type === 'pointerup' && e.pointerType === 'touch' && !p.moved) {
+                    var now = Date.now();
+                    if (now - lastTapAt <= 330 &&
+                        Math.abs(e.clientX - lastTapX) <= 28 &&
+                        Math.abs(e.clientY - lastTapY) <= 28) {
+                        lastTapAt = 0;
+                        toggleZoomAt(e.clientX, e.clientY);
+                    } else {
+                        lastTapAt = now;
+                        lastTapX = e.clientX;
+                        lastTapY = e.clientY;
+                    }
+                }
+            }
+            viewport.addEventListener('pointerup', endViewerPointer);
+            viewport.addEventListener('pointercancel', endViewerPointer);
+
+            viewport.addEventListener('wheel', function (e) {
+                e.preventDefault();
+                zoomAtPoint(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX, e.clientY);
+            }, { passive: false });
+
+            window.addEventListener('resize', function () {
+                if (viewer.open) fitViewerWidth();
+            });
+
+            paper.addEventListener('click', function (e) {
+                if (paper.classList.contains('editing') || e.defaultPrevented) return;
+                var mobileView = window.matchMedia('(max-width: 640px)').matches ||
+                    (navigator.maxTouchPoints > 0 && window.matchMedia('(max-width: 950px)').matches);
+                if (!mobileView) return;
+                if (e.target && e.target.closest && e.target.closest('a, button, input, select, textarea')) return;
+                openSheetViewer();
             });
         })();
     </script>

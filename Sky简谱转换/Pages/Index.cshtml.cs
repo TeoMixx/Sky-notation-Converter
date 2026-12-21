@@ -140,8 +140,8 @@ public class IndexModel : PageModel
             bool isOwner = IsOwner;
             // 内置谱由站长直接改排版；即使从旧链接/自带 manage 参数打开，也不会误走「添加到乐谱」。
             EditingScoreId = isOwner && (saved.IsBuiltIn || Request.Query["manage"] == "1") ? saved.Id : null;
-            bool manageRequested = Request.Query["manage"] == "1";
-            GuestBuiltInEdit = !isOwner && manageRequested && saved.IsBuiltIn;
+            // 游客从「乐谱」页或首页「已有乐谱」打开《诀别书》，都可以直接调整排版，但不能上传。
+            GuestBuiltInEdit = !isOwner && saved.IsBuiltIn;
             GuestScoreView = !isOwner && !GuestBuiltInEdit;
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
