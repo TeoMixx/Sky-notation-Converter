@@ -25,6 +25,9 @@ public class IndexModel : PageModel
     /// <summary>游客从乐谱页打开已保存乐谱时，只显示右侧预览。</summary>
     [BindProperty]
     public bool GuestScoreView { get; set; }
+    /// <summary>游客从首页「已有乐谱」打开内置《诀别书》时，可调整排版，但不能上传到乐谱库。</summary>
+    [BindProperty]
+    public bool GuestBuiltInEdit { get; set; }
     public List<SavedScore> ExistingScores => _scoreLibrary.GetAll()
         .Where(s => s.Category == ScoreLibraryRoles.Owner && s.IsBuiltIn)
         .OrderByDescending(s => s.IsBuiltIn)
@@ -137,7 +140,9 @@ public class IndexModel : PageModel
             bool isOwner = IsOwner;
             // 内置谱由站长直接改排版；即使从旧链接/自带 manage 参数打开，也不会误走「添加到乐谱」。
             EditingScoreId = isOwner && (saved.IsBuiltIn || Request.Query["manage"] == "1") ? saved.Id : null;
-            GuestScoreView = !isOwner;
+            bool manageRequested = Request.Query["manage"] == "1";
+            GuestBuiltInEdit = !isOwner && manageRequested && saved.IsBuiltIn;
+            GuestScoreView = !isOwner && !GuestBuiltInEdit;
             RawJsonInput = saved.RawScore;
             TimeSignature = saved.TimeSignature;
             NormalizeTimeSignatureSelection();
@@ -263,6 +268,10 @@ public class IndexModel : PageModel
         // 用户点击了「添加到乐谱」：站长直接归入我的乐谱，游客必须填写名称后归入游客乐谱。
         bool wantsAddToLibrary = Request.HasFormContentType &&
             string.Equals(Request.Form["AddToLibrary"].ToString(), "1", StringComparison.Ordinal);
+        if (wantsAddToLibrary && !IsOwner && GuestBuiltInEdit)
+        {
+            ErrorMessage = "内置《诀别书》可以调整排版，但不能上传到乐谱。";
+        }
         if (wantsAddToLibrary && Sheet is not null && string.IsNullOrEmpty(ErrorMessage))
         {
             bool isOwner = IsOwner;

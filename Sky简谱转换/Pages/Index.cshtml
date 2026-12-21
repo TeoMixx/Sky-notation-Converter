@@ -1107,6 +1107,23 @@
             text-underline-offset: 2px;
         }
 
+    .builtin-upload-note {
+        margin: 0;
+        padding: 10px 14px;
+        border: 1px dashed var(--app-border-strong);
+        border-radius: 12px;
+        color: var(--app-muted);
+        font-size: 12px;
+        line-height: 1.6;
+        text-align: center;
+    }
+
+        .builtin-upload-note a {
+            color: var(--app-muted);
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
     .preview-pane {
         min-width: 0;
     }
@@ -2464,9 +2481,17 @@
                     <input type="hidden" id="ContributorName" name="ContributorName" value="" />
                     <input type="hidden" id="EditingScoreId" name="EditingScoreId" value="@Model.EditingScoreId" />
                     <input type="hidden" name="GuestScoreView" value="@(Model.GuestScoreView ? "true" : "false")" />
+                    <input type="hidden" name="GuestBuiltInEdit" value="@(Model.GuestBuiltInEdit ? "true" : "false")" />
                     <button type="submit" class="btn btn-primary btn-generate">生成谱面 <span aria-hidden="true">→</span></button>
-                    <button type="submit" class="btn-add-library" id="addToLibraryBtn">@(string.IsNullOrEmpty(Model.EditingScoreId) ? "添加到乐谱" : "保存修改到乐谱")</button>
-                    <p class="privacy-note">默认仅内存处理 · 添加到乐谱后公开可见 · <a asp-page="/Privacy">隐私说明</a></p>
+                    @if (Model.GuestBuiltInEdit)
+                    {
+                        <p class="builtin-upload-note">内置《诀别书》可调整排版并导出；修改只用于本次预览，不会上传到乐谱。<a asp-page="/Privacy">隐私说明</a></p>
+                    }
+                    else
+                    {
+                        <button type="submit" class="btn-add-library" id="addToLibraryBtn">@(string.IsNullOrEmpty(Model.EditingScoreId) ? "添加到乐谱" : "保存修改到乐谱")</button>
+                        <p class="privacy-note">默认仅内存处理 · 添加到乐谱后公开可见 · <a asp-page="/Privacy">隐私说明</a></p>
+                    }
                 </div>
             </form>
 
