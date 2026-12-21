@@ -1825,6 +1825,7 @@
         cursor: pointer;
         outline: 2px solid transparent;
         outline-offset: 2px;
+        user-select: none;
     }
 
         .sheet-paper.editing .melody-note:hover,
@@ -2521,7 +2522,7 @@
                     <div class="score-editor-top">
                         <div>
                             <div class="editor-title">编辑谱面</div>
-                            <div class="editor-status" id="editorStatus" aria-live="polite">点击谱面上的音符进行修改或删除，或点击拍位添加音符。</div>
+                            <div class="editor-status" id="editorStatus" aria-live="polite">点击音符可修改或删除，Ctrl+点击可多选；选中后用方向键调整位置，或点拍位添加音符。</div>
                         </div>
                         <button type="button" class="text-button" id="discardEditsBtn">放弃修改</button>
                     </div>
@@ -2550,6 +2551,7 @@
                             <button type="button" class="btn editor-btn editor-btn-primary" id="applyNoteEditBtn">应用</button>
                             <button type="button" class="btn editor-btn editor-btn-danger" id="deleteNoteBtn">删除</button>
                             <button type="button" class="btn editor-btn" id="addNoteBtn">添加音符</button>
+                            <button type="button" class="btn editor-btn" id="addChordNoteBtn" title="把当前音高和音区添加到已选音符所在的和弦">添加到和弦</button>
                         </div>
                     </div>
                     <div class="note-keypad" id="noteKeypad" role="group" aria-label="十五键快捷输入">
@@ -2578,7 +2580,7 @@
                             <button type="button" class="note-key" data-pitch="1" data-octave="1">1</button>
                         </div>
                     </div>
-                    <div class="note-key-hint">电脑键盘：按 1–7 一次是低音，快速再按同一个键是中音；1 按三次是高音 1。先点音符改它，或点拍位后按数字添加。</div>
+                    <div class="note-key-hint">电脑键盘：按 1–7 一次是低音，快速再按同一个键是中音；1 按三次是高音 1。选中音符后用 ↑↓ 改音高、←→ 改时间，按住可连续移动；Ctrl+点击可多选。选中一个音符后，设置音高/音区并点「添加到和弦」，就能把新音直接加入它的和弦。</div>
                     <div class="score-editor-foot">
                         <button type="button" class="btn btn-apply-edits" id="saveEditsBtn">保存并重新生成</button>
                         <span class="editor-dirty" id="editorDirty" aria-live="polite">尚未修改</span>
@@ -3456,6 +3458,7 @@
             var applyBtn = document.getElementById('applyNoteEditBtn');
             var deleteBtn = document.getElementById('deleteNoteBtn');
             var addBtn = document.getElementById('addNoteBtn');
+            var addChordBtn = document.getElementById('addChordNoteBtn');
             var saveBtn = document.getElementById('saveEditsBtn');
             var discardBtn = document.getElementById('discardEditsBtn');
             var dirtyEl = document.getElementById('editorDirty');
@@ -3466,6 +3469,7 @@
             var dirty = false;
             var savingEdits = false;
             var selectedNote = null;
+            var selectedNotes = [];
             var targetCell = null;
             var keypad = document.getElementById('noteKeypad');
             var lastKey = '';
@@ -3497,13 +3501,15 @@
             }
 
             function updateButtons() {
-                if (applyBtn) applyBtn.disabled = !selectedNote;
-                if (deleteBtn) deleteBtn.disabled = !selectedNote;
+                if (applyBtn) applyBtn.disabled = selectedNotes.length === 0;
+                if (deleteBtn) deleteBtn.disabled = selectedNotes.length === 0;
                 if (addBtn) addBtn.disabled = !targetCell;
+                if (addChordBtn) addChordBtn.disabled = selectedNotes.length !== 1;
             }
 
             function clearSelectedNote() {
-                if (selectedNote) selectedNote.classList.remove('is-note-selected');
+                for (var i = 0; i < selectedNotes.length; i++) selectedNotes[i].classList.remove('is-note-selected');
+                selectedNotes = [];
                 selectedNote = null;
             }
 
@@ -3516,21 +3522,55 @@
                 return octave === -1 ? '低音' : octave === 1 ? '高音' : '中音';
             }
 
-            function selectNote(note) {
-                clearSelectedNote();
-                clearTargetCell();
-                selectedNote = note;
-                note.classList.add('is-note-selected');
-                var pitch = parseInt(note.getAttribute('data-pitch'), 10) || 1;
-                var octave = parseInt(note.getAttribute('data-octave'), 10);
+            function updateInspectorFromSelection() {
+                if (!selectedNote) return;
+                var pitch = parseInt(selectedNote.getAttribute('data-pitch'), 10) || 1;
+                var octave = parseInt(selectedNote.getAttribute('data-octave'), 10);
                 if (isNaN(octave)) octave = 0;
                 if (pitchSel) pitchSel.value = String(pitch);
                 if (octaveSel) octaveSel.value = String(octave);
-                var cell = note.closest('.beat-cell');
+            }
+
+            function selectionStatus() {
+                if (!selectedNote) return '';
+                if (selectedNotes.length > 1) {
+                    return '已选 ' + selectedNotes.length + ' 个音符。方向键：↑↓ 改音高，←→ 改时间；Ctrl+点击可继续增减。';
+                }
+                var pitch = parseInt(selectedNote.getAttribute('data-pitch'), 10) || 1;
+                var octave = parseInt(selectedNote.getAttribute('data-octave'), 10);
+                if (isNaN(octave)) octave = 0;
+                var cell = selectedNote.closest('.beat-cell');
                 var measure = cell ? cell.getAttribute('data-measure') : '?';
                 var slot = cell ? cell.getAttribute('data-slot') : '?';
-                var role = note.classList.contains('melody-note') ? '主旋律' : '和弦';
-                setStatus('已选第 ' + measure + ' 小节，第 ' + slot + ' 格 · ' + role + ' ' + pitch + '（' + octaveName(octave) + '）');
+                var role = selectedNote.classList.contains('melody-note') ? '主旋律' : '和弦';
+                return '已选第 ' + measure + ' 小节，第 ' + slot + ' 格 · ' + role + ' ' + pitch + '（' + octaveName(octave) + '）。方向键可调整位置。';
+            }
+
+            function selectNote(note, multi) {
+                clearTargetCell();
+                if (multi) {
+                    var index = selectedNotes.indexOf(note);
+                    if (index >= 0) {
+                        selectedNotes.splice(index, 1);
+                        note.classList.remove('is-note-selected');
+                    } else {
+                        selectedNotes.push(note);
+                        note.classList.add('is-note-selected');
+                    }
+                    selectedNote = selectedNotes.length ? selectedNotes[selectedNotes.length - 1] : null;
+                } else {
+                    clearSelectedNote();
+                    selectedNotes.push(note);
+                    selectedNote = note;
+                    note.classList.add('is-note-selected');
+                }
+                if (!selectedNote) {
+                    setStatus('已取消选择。');
+                    updateButtons();
+                    return;
+                }
+                updateInspectorFromSelection();
+                setStatus(selectionStatus());
                 updateButtons();
             }
 
@@ -3650,15 +3690,163 @@
                 return true;
             }
 
+            function addChordNote(pitch, octave) {
+                if (selectedNotes.length !== 1 || !selectedNote) {
+                    alert('请先只选择一个要添加和弦音符的音符。');
+                    return false;
+                }
+                if (!allowed(pitch, octave)) {
+                    alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
+                    return false;
+                }
+                var col = selectedNote.closest('.note-col');
+                if (!col) return false;
+                var midi = midiFrom(pitch, octave);
+                var existing = col.querySelectorAll('.melody-note, .acc-note');
+                for (var i = 0; i < existing.length; i++) {
+                    if (parseInt(existing[i].getAttribute('data-midi'), 10) === midi) {
+                        alert('这个和弦里已经有同一个音了。');
+                        return false;
+                    }
+                }
+                var newNote = createNoteElement(pitch, octave);
+                col.appendChild(newNote);
+                normalizeColumn(col);
+                recalcRows();
+                markDirty();
+                selectNote(newNote);
+                setStatus('已把 ' + octaveName(octave) + ' ' + pitch + ' 加入和弦。可以继续添加或保存。');
+                return true;
+            }
+
+            function applyPitchToSelection(pitch, octave) {
+                if (!selectedNotes.length) return false;
+                var cols = [];
+                for (var i = 0; i < selectedNotes.length; i++) {
+                    var note = selectedNotes[i];
+                    if (!note.isConnected) continue;
+                    applyNoteToElement(note, pitch, octave);
+                    var col = note.closest('.note-col');
+                    if (col && cols.indexOf(col) < 0) cols.push(col);
+                }
+                for (var j = 0; j < cols.length; j++) normalizeColumn(cols[j]);
+                recalcRows();
+                markDirty();
+                if (pitchSel) pitchSel.value = String(pitch);
+                if (octaveSel) octaveSel.value = String(octave);
+                return true;
+            }
+
+            function midiForKey(key) {
+                return 60 + (Math.floor(key / 7)) * 12 + semitones[key % 7];
+            }
+
+            function moveSelectedPitches(delta) {
+                if (!selectedNotes.length) return false;
+                var changed = 0;
+                var cols = [];
+                for (var i = 0; i < selectedNotes.length; i++) {
+                    var note = selectedNotes[i];
+                    if (!note.isConnected) continue;
+                    var key = keyFromMidi(parseInt(note.getAttribute('data-midi'), 10));
+                    var nextKey = key + delta;
+                    if (key < 0 || nextKey < 0 || nextKey > 14) continue;
+                    applyNoteToElement(note, nextKey % 7 + 1, Math.floor(nextKey / 7) - 1);
+                    var col = note.closest('.note-col');
+                    if (col && cols.indexOf(col) < 0) cols.push(col);
+                    changed++;
+                }
+                if (!changed) {
+                    setStatus(delta > 0 ? '已经到最高音，不能再向上移动。' : '已经到最低音，不能再向下移动。');
+                    return false;
+                }
+                for (var j = 0; j < cols.length; j++) normalizeColumn(cols[j]);
+                recalcRows();
+                markDirty();
+                updateInspectorFromSelection();
+                setStatus('已用方向键调整 ' + changed + ' 个音符的音高。按住方向键可继续移动。');
+                return true;
+            }
+
+            function moveSelectedTimes(delta) {
+                if (!selectedNotes.length) return 0;
+                var cells = Array.prototype.slice.call(paper.querySelectorAll('.beat-cell'));
+                var moving = selectedNotes.slice();
+                var moved = 0;
+                var blocked = 0;
+                var affectedCols = [];
+                var affectedCells = [];
+                function pushUnique(list, item) {
+                    if (item && list.indexOf(item) < 0) list.push(item);
+                }
+                for (var i = 0; i < moving.length; i++) {
+                    var note = moving[i];
+                    if (!paper.contains(note)) continue;
+                    var fromCell = note.closest('.beat-cell');
+                    var fromCol = note.closest('.note-col');
+                    var targetIndex = cells.indexOf(fromCell) + delta;
+                    if (targetIndex < 0 || targetIndex >= cells.length) { blocked++; continue; }
+                    var targetCell = cells[targetIndex];
+                    var targetCol = targetCell.querySelector('.note-col');
+                    var slotNotes = targetCell.querySelector('.slot-notes');
+                    if (!targetCol) {
+                        if (!slotNotes) {
+                            slotNotes = document.createElement('div');
+                            slotNotes.className = 'slot-notes';
+                            targetCell.appendChild(slotNotes);
+                        }
+                        targetCol = document.createElement('div');
+                        targetCol.className = 'note-col';
+                        targetCol.setAttribute('data-time-ms', targetCell.getAttribute('data-time-ms'));
+                        slotNotes.appendChild(targetCol);
+                    }
+                    var midi = parseInt(note.getAttribute('data-midi'), 10);
+                    var conflict = false;
+                    var existing = targetCol.querySelectorAll('.melody-note, .acc-note');
+                    for (var j = 0; j < existing.length; j++) {
+                        var other = existing[j];
+                        if (other === note || selectedNotes.indexOf(other) >= 0) continue;
+                        if (parseInt(other.getAttribute('data-midi'), 10) === midi) { conflict = true; break; }
+                    }
+                    if (conflict) { blocked++; continue; }
+                    pushUnique(affectedCols, fromCol);
+                    pushUnique(affectedCols, targetCol);
+                    pushUnique(affectedCells, fromCell);
+                    pushUnique(affectedCells, targetCell);
+                    targetCol.appendChild(note);
+                    moved++;
+                }
+                if (!moved) {
+                    setStatus(delta < 0 ? '已经在最前面，不能继续向左移动。' : '已经在最后面，不能继续向右移动。');
+                    return 0;
+                }
+                for (var k = 0; k < affectedCols.length; k++) {
+                    var col = affectedCols[k];
+                    if (!col.isConnected) continue;
+                    if (col.querySelectorAll('.melody-note, .acc-note').length === 0) col.remove();
+                    else normalizeColumn(col);
+                }
+                for (var c = 0; c < affectedCells.length; c++) {
+                    var cell = affectedCells[c];
+                    var notesWrap = cell.querySelector('.slot-notes');
+                    if (notesWrap && !notesWrap.querySelector('.note-col')) notesWrap.remove();
+                    refreshCell(cell);
+                }
+                recalcRows();
+                markDirty();
+                updateInspectorFromSelection();
+                setStatus('已用方向键移动 ' + moved + ' 个音符' + (blocked ? '（' + blocked + ' 个被边界或重复音高挡住）' : '') + '。可以继续调整，或保存并重新生成。');
+                return moved;
+            }
+
             function useNoteKey(pitch, octave) {
-                if (selectedNote) {
-                    applyNoteToElement(selectedNote, pitch, octave);
-                    normalizeColumn(selectedNote.closest('.note-col'));
-                    recalcRows();
-                    markDirty();
-                    if (pitchSel) pitchSel.value = String(pitch);
-                    if (octaveSel) octaveSel.value = String(octave);
-                    setStatus('已改为 ' + octaveName(octave) + ' ' + pitch + '。继续按数字可修改，或保存并重新生成。');
+                if (selectedNotes.length) {
+                    if (!allowed(pitch, octave)) {
+                        alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
+                        return false;
+                    }
+                    applyPitchToSelection(pitch, octave);
+                    setStatus('已把 ' + selectedNotes.length + ' 个选中音符改为 ' + octaveName(octave) + ' ' + pitch + '。继续按数字可修改，或保存并重新生成。');
                     return true;
                 }
                 if (targetCell) {
@@ -3693,7 +3881,7 @@
                 editBtn.textContent = '编辑中…';
                 lastKey = '';
                 repeatCount = 0;
-                setStatus('点击谱面上的音符进行修改或删除，或点击拍位添加音符。');
+                setStatus('点击音符可修改或删除，Ctrl+点击可多选；选中后用方向键调整位置，或点拍位添加音符。');
                 updateButtons();
             });
 
@@ -3704,19 +3892,20 @@
                 var note = e.target.closest ? e.target.closest('.melody-note, .acc-note') : null;
                 if (note && paper.contains(note)) {
                     e.preventDefault();
-                    selectNote(note);
+                    selectNote(note, e.ctrlKey || e.metaKey);
                     return;
                 }
                 var cell = e.target.closest ? e.target.closest('.beat-cell') : null;
                 if (cell && paper.contains(cell)) {
                     e.preventDefault();
+                    if (e.ctrlKey || e.metaKey) return;
                     selectTargetCell(cell);
                 }
             });
 
             if (applyBtn) {
                 applyBtn.addEventListener('click', function () {
-                    if (!selectedNote) return;
+                    if (!selectedNotes.length) return;
                     var pitch = parseInt(pitchSel.value, 10) || 1;
                     var octave = parseInt(octaveSel.value, 10);
                     if (isNaN(octave)) octave = 0;
@@ -3724,35 +3913,42 @@
                         alert('高音区只能使用 1（15 键乐谱的最高音）。请改为中音或低音。');
                         return;
                     }
-                    applyNoteToElement(selectedNote, pitch, octave);
-                    normalizeColumn(selectedNote.closest('.note-col'));
-                    recalcRows();
-                    markDirty();
-                    setStatus('已应用音高修改。可以继续点选其他音符，或保存并重新生成。');
+                    var count = selectedNotes.length;
+                    applyPitchToSelection(pitch, octave);
+                    setStatus('已应用音高修改到 ' + count + ' 个音符。可以继续点选其他音符，或保存并重新生成。');
                 });
             }
 
             if (deleteBtn) {
                 deleteBtn.addEventListener('click', function () {
-                    if (!selectedNote) return;
-                    var col = selectedNote.closest('.note-col');
-                    var cell = col ? col.closest('.beat-cell') : null;
-                    selectedNote.classList.remove('is-note-selected');
-                    selectedNote.remove();
-                    selectedNote = null;
-                    if (col) {
-                        if (col.querySelectorAll('.melody-note, .acc-note').length === 0) col.remove();
-                        else normalizeColumn(col);
+                    if (!selectedNotes.length) return;
+                    var notes = selectedNotes.slice();
+                    var cols = [];
+                    var cells = [];
+                    for (var i = 0; i < notes.length; i++) {
+                        var col = notes[i].closest('.note-col');
+                        var cell = col ? col.closest('.beat-cell') : null;
+                        if (col && cols.indexOf(col) < 0) cols.push(col);
+                        if (cell && cells.indexOf(cell) < 0) cells.push(cell);
+                        notes[i].classList.remove('is-note-selected');
+                        notes[i].remove();
                     }
-                    if (cell) {
-                        var slotNotes = cell.querySelector('.slot-notes');
+                    selectedNotes = [];
+                    selectedNote = null;
+                    for (var j = 0; j < cols.length; j++) {
+                        if (!cols[j].isConnected) continue;
+                        if (cols[j].querySelectorAll('.melody-note, .acc-note').length === 0) cols[j].remove();
+                        else normalizeColumn(cols[j]);
+                    }
+                    for (var k = 0; k < cells.length; k++) {
+                        var slotNotes = cells[k].querySelector('.slot-notes');
                         if (slotNotes && !slotNotes.querySelector('.note-col')) slotNotes.remove();
-                        refreshCell(cell);
+                        refreshCell(cells[k]);
                     }
                     recalcRows();
                     markDirty();
                     updateButtons();
-                    setStatus('已删除音符。可以继续选择其他音符，或保存并重新生成。');
+                    setStatus('已删除 ' + notes.length + ' 个音符。可以继续选择其他音符，或保存并重新生成。');
                 });
             }
 
@@ -3762,6 +3958,15 @@
                     var octave = parseInt(octaveSel.value, 10);
                     if (isNaN(octave)) octave = 0;
                     addNoteAtTarget(pitch, octave);
+                });
+            }
+
+            if (addChordBtn) {
+                addChordBtn.addEventListener('click', function () {
+                    var pitch = parseInt(pitchSel.value, 10) || 1;
+                    var octave = parseInt(octaveSel.value, 10);
+                    if (isNaN(octave)) octave = 0;
+                    addChordNote(pitch, octave);
                 });
             }
 
@@ -3777,10 +3982,22 @@
             }
 
             document.addEventListener('keydown', function (e) {
-                if (!editing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+                if (!editing) return;
                 var target = e.target;
                 var tag = target && target.tagName ? target.tagName.toLowerCase() : '';
                 if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) return;
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    if (!selectedNotes.length || e.ctrlKey || e.metaKey || e.altKey) return;
+                    e.preventDefault();
+                    lastKey = '';
+                    repeatCount = 0;
+                    if (e.key === 'ArrowUp') moveSelectedPitches(1);
+                    else if (e.key === 'ArrowDown') moveSelectedPitches(-1);
+                    else if (e.key === 'ArrowLeft') moveSelectedTimes(-1);
+                    else moveSelectedTimes(1);
+                    return;
+                }
+                if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
                 if (e.key.length !== 1 || e.key < '1' || e.key > '7') return;
                 e.preventDefault();
                 var key = nextKeyboardKey(e.key);
