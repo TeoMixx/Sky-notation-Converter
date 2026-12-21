@@ -37,6 +37,7 @@ public class IndexModel : PageModel
     private const string ScoreContentKey = "Sky.ScoreContent";
     private const string ScoreNameKey = "Sky.ScoreFileName";
     private const string BackgroundImageKey = "Sky.BackgroundImage";
+    private const string AutoKeySignatureKey = "Sky.AutoKeySignatureText";
 
     [BindProperty]
     public string? RawJsonInput { get; set; }
@@ -166,6 +167,7 @@ public class IndexModel : PageModel
             ScoreTitleOverride = saved.Title;
             HttpContext.Session.SetString(ScoreContentKey, saved.RawScore);
             HttpContext.Session.SetString(ScoreNameKey, saved.Title);
+            HttpContext.Session.Remove(AutoKeySignatureKey);
             TryBuildSheet(saved.RawScore, saved.Title);
             LoadRetainedState();
             SheetBackgroundStyle = BuildSheetStyle();
@@ -259,11 +261,15 @@ public class IndexModel : PageModel
             return Page();
         }
 
+        string? previousContent = HttpContext.Session.GetString(ScoreContentKey);
+        string? previousAutoKeySignature = HttpContext.Session.GetString(AutoKeySignatureKey);
+
         // 保留本次乐谱，方便改拍号/颜色后再生成而无需重新上传。
         HttpContext.Session.SetString(ScoreContentKey, content);
         HttpContext.Session.SetString(ScoreNameKey, scoreName ?? "未命名乐谱");
 
         TryBuildSheet(content, scoreName);
+        ApplyDetectedKeySignature(content, previousContent, previousAutoKeySignature);
 
         // 用户点击了「添加到乐谱」：站长直接归入我的乐谱，游客必须填写名称后归入游客乐谱。
         bool wantsAddToLibrary = Request.HasFormContentType &&
@@ -338,6 +344,7 @@ public class IndexModel : PageModel
     {
         HttpContext.Session.Remove(ScoreContentKey);
         HttpContext.Session.Remove(ScoreNameKey);
+        HttpContext.Session.Remove(AutoKeySignatureKey);
         return RedirectToPage();
     }
 
@@ -352,6 +359,29 @@ public class IndexModel : PageModel
     {
         RetainedScoreName = HttpContext.Session.GetString(ScoreNameKey);
         HasRetainedBackground = !string.IsNullOrEmpty(HttpContext.Session.GetString(BackgroundImageKey));
+    }
+
+    /// <summary>
+    /// 上传带 pitchLevel 的 Sky Studio 文件时，将默认的 C 调标注自动改为实际调号。
+    /// 用户手动改过的标注会保留；换用另一份自动标注的乐谱时再重新识别。
+    /// </summary>
+    private void ApplyDetectedKeySignature(string content, string? previousContent, string? previousAutoKeySignature)
+    {
+        if (Sheet is null || string.IsNullOrWhiteSpace(Sheet.SuggestedKeySignatureText)) return;
+
+        string posted = (KeySignatureText ?? "").Trim();
+        bool isAutomatic = string.IsNullOrWhiteSpace(posted)
+            || string.Equals(posted, previousAutoKeySignature, StringComparison.Ordinal)
+            || (previousAutoKeySignature is null
+                && string.Equals(posted, "1 = C", StringComparison.Ordinal)
+                && !string.Equals(content, previousContent, StringComparison.Ordinal));
+        if (isAutomatic)
+        {
+            KeySignatureText = Sheet.SuggestedKeySignatureText;
+            ModelState.SetModelValue(nameof(KeySignatureText), KeySignatureText, KeySignatureText);
+        }
+
+        HttpContext.Session.SetString(AutoKeySignatureKey, Sheet.SuggestedKeySignatureText);
     }
 
     private string BuildSheetStyle()

@@ -2798,23 +2798,28 @@
                          data-score-author="@Model.Sheet.Author"
                          data-score-transcribed-by="@Model.Sheet.TranscribedBy"
                          data-bpm="@Model.Sheet.Bpm.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                         data-pitch-level="@(Model.Sheet.PitchLevel?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                         data-ms-per-bit="@Model.Sheet.MillisecondsPerBit.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture)"
                          style="@Model.SheetBackgroundStyle">
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
                             <span>@Model.KeySignatureText</span>
                             <span>@Model.TimeSignatureLabel</span>
+                            <span>B = @Model.Sheet.Bpm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</span>
+                            @if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
+                            {
+                                <span>作者：@Model.Sheet.Author</span>
+                            }
                             @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
                             {
                                 <span>制谱：@Model.Sheet.TranscribedBy</span>
                             }
-                            else if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
-                            {
-                                <span>作者：@Model.Sheet.Author</span>
-                            }
                         </div>
 
                         @{
-                            double msPerBit = 60000.0 / Math.Max(1.0, Model.Sheet.Bpm);
+                            double msPerBit = Model.Sheet.MillisecondsPerBit > 0
+                                ? Model.Sheet.MillisecondsPerBit
+                                : 60000.0 / Math.Max(1.0, Model.Sheet.Bpm);
                             int measureOrdinal = 0;
                         }
                         <div class="sheet-flow">
@@ -3220,8 +3225,12 @@
                         if (nextCells.length) endMs = parseFloat(nextCells[0].getAttribute('data-time-ms'));
                     }
                     if (!isFinite(endMs)) {
-                        var bpm = parseFloat(root.getAttribute('data-bpm')) || 120;
-                        endMs = startMs + 60000 / Math.max(1, bpm) * cells.length;
+                        var msPerBit = parseFloat(sheet.getAttribute('data-ms-per-bit'));
+                        if (!isFinite(msPerBit) || msPerBit <= 0) {
+                            var bpm = parseFloat(root.getAttribute('data-bpm')) || 120;
+                            msPerBit = 60000 / Math.max(1, bpm);
+                        }
+                        endMs = startMs + msPerBit * cells.length;
                     }
                     var cellRect = cells[0].getBoundingClientRect();
                     var rowEl = cells[0].closest('.measure-row');
@@ -4452,14 +4461,19 @@
                         return;
                     }
                     notes.sort(function (a, b) { return a.time - b.time || a.key.localeCompare(b.key); });
-                    var json = JSON.stringify([{
+                    var savedSong = {
                         name: paper.getAttribute('data-score-title') || '未命名',
                         author: paper.getAttribute('data-score-author') || '',
                         transcribedBy: paper.getAttribute('data-score-transcribed-by') || '',
                         bpm: parseFloat(paper.getAttribute('data-bpm')) || 120,
                         isEncrypted: false,
                         songNotes: notes
-                    }]);
+                    };
+                    var pitchLevelAttr = paper.getAttribute('data-pitch-level');
+                    if (pitchLevelAttr !== null && pitchLevelAttr !== '') {
+                        savedSong.pitchLevel = parseInt(pitchLevelAttr, 10) || 0;
+                    }
+                    var json = JSON.stringify([savedSong]);
                     var raw = document.getElementById('RawJsonInput');
                     if (!raw) return;
                     raw.value = json;

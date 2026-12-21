@@ -85,6 +85,12 @@ public class ParsedScoreSheet
     public int BeatsPerMeasure { get; set; } = 4;
     public int BeatUnit { get; set; } = 4;
     public int SlotsPerMeasure { get; set; } = 16;
+    /// <summary>实际每个时间格的毫秒数，优先由时间戳的整数网格推断。</summary>
+    public double MillisecondsPerBit { get; set; }
+    /// <summary>Sky Studio 的调号半音数（0 = C，8 = A♭）。</summary>
+    public int? PitchLevel { get; set; }
+    /// <summary>由 pitchLevel 推导的调号标注；没有该字段时为空。</summary>
+    public string SuggestedKeySignatureText { get; set; } = "";
     public List<ScoreMeasure> Measures { get; set; } = new();
 }
 
@@ -145,11 +151,17 @@ public class SkyScoreConverter
         if (string.IsNullOrWhiteSpace(sheet.Title)) sheet.Title = "未命名";
         sheet.Author = GetString(song, "author", "");
         sheet.TranscribedBy = GetString(song, "transcribedBy", "");
-        sheet.Bpm = song.TryGetProperty("bpm", out var bpmProp) && bpmProp.TryGetDouble(out var b) && b > 0
+        double sourceBpm = song.TryGetProperty("bpm", out var bpmProp) && bpmProp.TryGetDouble(out var b) && b > 0
             ? b
             : 120.0;
+        sheet.Bpm = sourceBpm;
         if (bpmOverride.HasValue && double.IsFinite(bpmOverride.Value) && bpmOverride.Value > 0)
             sheet.Bpm = bpmOverride.Value;
+        if (song.TryGetProperty("pitchLevel", out var pitchLevelProp) && pitchLevelProp.TryGetInt32(out int pitchLevel))
+        {
+            sheet.PitchLevel = pitchLevel;
+            sheet.SuggestedKeySignatureText = SuggestKeySignature(pitchLevel);
+        }
         sheet.BitsPerPage = song.TryGetProperty("bitsPerPage", out var bitsProp) && bitsProp.TryGetInt32(out var bits) && bits > 0
             ? bits
             : 0;
@@ -209,8 +221,14 @@ public class SkyScoreConverter
         if (grouped.Count == 0)
             return sheet;
 
-        // Sky 的时间单位是“1 bit = 60000/bpm 毫秒”。
-        double msPerBit = (60000.0 / sheet.Bpm) * Math.Max(0.001, beatScale);
+        // Sky Studio 的时间戳有时会被取整到整数毫秒（例如 bpm=313 时实际间隔是 191ms，
+        // 而不是 60000/313≈191.693ms）。直接用 BPM 浮点换算会逐渐错位，最终把音符
+        // 挤进错误的小节。优先从整数时间戳的 GCD 推断实际时间格；检查不通过时再
+        // 沿用元数据 BPM。BPM 覆盖值仍按原有规则改变时间缩放。
+        double metadataMsPerBit = 60000.0 / Math.Max(0.001, sourceBpm);
+        double inferredMsPerBit = InferTimingUnitMs(grouped.Keys, metadataMsPerBit) ?? metadataMsPerBit;
+        double msPerBit = inferredMsPerBit * (sourceBpm / Math.Max(0.001, sheet.Bpm)) * Math.Max(0.001, beatScale);
+        sheet.MillisecondsPerBit = msPerBit;
         // 用户规则：4/4 每小节 8 个数字（含休止），3/4 → 6，2/4 → 4，8/8 → 16，8/4 → 16。
         // 每个“数字格”对应 1 个原始 bit（十六分音符位），所以一小节的 bit 数 = slotsPerMeasure。
         // 空着的 bit 位显示为休止（空白格）。
@@ -292,6 +310,57 @@ public class SkyScoreConverter
         return obj.TryGetProperty(propName, out var p) && p.ValueKind == JsonValueKind.String
             ? (p.GetString() ?? fallback)
             : fallback;
+    }
+
+    /// <summary>
+    /// 从已排序的原始时间戳推断最小整数时间格。只接受“GCD 与 BPM 推算值相近（或为其整数倍）”
+    /// 的干净网格；手工谱或取整后 GCD 退化成 1ms 的谱面会返回 null，继续使用 BPM。
+    /// </summary>
+    private static double? InferTimingUnitMs(IEnumerable<double> times, double metadataMsPerBit)
+    {
+        if (metadataMsPerBit <= 0) return null;
+
+        long previous = 0;
+        long gcd = 0;
+        bool hasPrevious = false;
+        foreach (double rawTime in times)
+        {
+            double rounded = Math.Round(rawTime);
+            if (Math.Abs(rawTime - rounded) > 0.01) return null;
+            long time = (long)rounded;
+            if (hasPrevious) gcd = Gcd(gcd, Math.Abs(time - previous));
+            previous = time;
+            hasPrevious = true;
+        }
+        if (gcd <= 0) return null;
+
+        double multiple = Math.Round(gcd / metadataMsPerBit);
+        if (multiple < 1 || multiple > 1024) return null;
+        double candidate = gcd / multiple;
+        if (candidate <= 0) return null;
+        if (Math.Abs(candidate - metadataMsPerBit) / metadataMsPerBit > 0.02) return null;
+        return candidate;
+    }
+
+    private static long Gcd(long a, long b)
+    {
+        a = Math.Abs(a);
+        b = Math.Abs(b);
+        while (b != 0)
+        {
+            long remainder = a % b;
+            a = b;
+            b = remainder;
+        }
+        return a;
+    }
+
+    /// <summary>Sky Studio pitchLevel 0–11 对应 C、D♭、D、E♭、E、F、G♭、G、A♭、A、B♭、B。</summary>
+    public static string SuggestKeySignature(int pitchLevel)
+    {
+        string[] names = { "C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B" };
+        int normalized = ((pitchLevel % 12) + 12) % 12;
+        return "1 = " + names[normalized];
     }
 
     private static void AddColumn(
