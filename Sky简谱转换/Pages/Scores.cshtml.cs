@@ -148,6 +148,17 @@ public class ScoresModel : PageModel
         return result;
     }
 
+    /// <summary>按标签文字返回仅影响字体颜色的 CSS 类。</summary>
+    public string GetBadgeColorClass(string badge)
+    {
+        var text = (badge ?? "").Trim();
+        if (text == "站长内置" || text == "站长添加") return "score-badge-owner";
+        if (text.Contains("中等", StringComparison.Ordinal)) return "score-badge-medium";
+        if (text.Contains("简单", StringComparison.Ordinal)) return "score-badge-easy";
+        if (text.Contains("困难", StringComparison.Ordinal)) return "score-badge-hard";
+        return "";
+    }
+
     private void LoadScores()
     {
         var all = _scoreLibrary.GetAll();

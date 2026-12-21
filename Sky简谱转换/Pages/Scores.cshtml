@@ -485,6 +485,35 @@
         color: #23180a;
     }
 
+    /* 卡片徽章只按类型改变字体颜色，不改变原有边框、底色和字号。 */
+    .score-badge-owner {
+        color: var(--app-accent);
+    }
+
+    .score-badge-medium {
+        color: #806d00;
+    }
+
+    .score-badge-easy {
+        color: #15803d;
+    }
+
+    .score-badge-hard {
+        color: #b91c1c;
+    }
+
+    html.night-mode .score-badge-medium {
+        color: #fde047;
+    }
+
+    html.night-mode .score-badge-easy {
+        color: #4ade80;
+    }
+
+    html.night-mode .score-badge-hard {
+        color: #f87171;
+    }
+
     .score-open {
         display: inline-flex;
         flex: 0 0 auto;
@@ -673,7 +702,7 @@
                             <h3 class="score-title">@score.Title</h3>
                             @foreach (var badge in cardBadges)
                             {
-                                <span class="score-badge">@badge</span>
+                                <span class="score-badge @Model.GetBadgeColorClass(badge)">@badge</span>
                             }
                         </div>
                         <p class="score-credits">
@@ -714,7 +743,7 @@
                                             <form method="post" asp-page-handler="RemoveCardBadge" class="badge-remove-form">
                                                 <input type="hidden" name="id" value="@score.Id" />
                                                 <input type="hidden" name="badgeText" value="@badge" />
-                                                <button type="submit" class="score-badge badge-manage-chip" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
+                                                <button type="submit" class="score-badge badge-manage-chip @Model.GetBadgeColorClass(badge)" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
                                             </form>
                                         }
                                         @if (cardBadges.Count == 0)
@@ -781,7 +810,7 @@
                                 <h3 class="score-title">@score.Title</h3>
                                 @foreach (var badge in cardBadges)
                                 {
-                                    <span class="score-badge">@badge</span>
+                                    <span class="score-badge @Model.GetBadgeColorClass(badge)">@badge</span>
                                 }
                             </div>
                             <p class="score-credits">
@@ -813,7 +842,7 @@
                                                 <form method="post" asp-page-handler="RemoveCardBadge" class="badge-remove-form">
                                                     <input type="hidden" name="id" value="@score.Id" />
                                                     <input type="hidden" name="badgeText" value="@badge" />
-                                                    <button type="submit" class="score-badge badge-manage-chip" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
+                                                    <button type="submit" class="score-badge badge-manage-chip @Model.GetBadgeColorClass(badge)" title="删除标签「@badge」">@badge <span aria-hidden="true">×</span></button>
                                                 </form>
                                             }
                                             @if (cardBadges.Count == 0)
