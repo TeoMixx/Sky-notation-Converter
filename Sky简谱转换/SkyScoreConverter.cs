@@ -46,7 +46,8 @@ public class JianpuNote
 
 public class ScoreColumn
 {
-    public JianpuNote Melody { get; set; } = new JianpuNote("1", 0);
+    /// <summary>主旋律音；和弦列可以没有主旋律，所以允许为 null。</summary>
+    public JianpuNote? Melody { get; set; }
     public List<JianpuNote> Accompaniment { get; set; } = new();
     public string Lyric { get; set; } = "";
     /// <summary>该列在小节内的格子序号（0 = 第一格）。</summary>
@@ -181,7 +182,7 @@ public class SkyScoreConverter
             return sheet;
 
         // 按同一时间点聚成一列（和弦）。
-        var grouped = new SortedDictionary<double, List<JianpuNote>>();
+        var grouped = new SortedDictionary<double, List<(JianpuNote Note, bool? IsMelody)>>();
         foreach (var note in notesProp.EnumerateArray())
         {
             double time = note.TryGetProperty("time", out var tProp) && tProp.TryGetDouble(out var tVal) ? tVal : 0.0;
@@ -191,11 +192,17 @@ public class SkyScoreConverter
             {
                 if (!grouped.TryGetValue(time, out var list))
                 {
-                    list = new List<JianpuNote>();
+                    list = new List<(JianpuNote Note, bool? IsMelody)>();
                     grouped[time] = list;
                 }
-                if (!list.Any(x => x.Pitch == info.Pitch && x.Octave == info.Octave))
-                    list.Add(info);
+                bool? isMelody = null;
+                if (note.TryGetProperty("isMelody", out var melodyProp))
+                {
+                    if (melodyProp.ValueKind == JsonValueKind.True) isMelody = true;
+                    else if (melodyProp.ValueKind == JsonValueKind.False) isMelody = false;
+                }
+                if (!list.Any(x => x.Note.Pitch == info.Pitch && x.Note.Octave == info.Octave))
+                    list.Add((info, isMelody));
             }
         }
 
@@ -289,7 +296,7 @@ public class SkyScoreConverter
 
     private static void AddColumn(
         SortedDictionary<int, List<ScoreColumn>> buckets,
-        int measureIdx, int slot, List<JianpuNote> notes, int order, double timeMs,
+        int measureIdx, int slot, List<(JianpuNote Note, bool? IsMelody)> notes, int order, double timeMs,
         bool isThirtySecond = false, int thirtySecondGroupSize = 0, int thirtySecondPosition = 0)
     {
         if (!buckets.TryGetValue(measureIdx, out var cols))
@@ -298,12 +305,23 @@ public class SkyScoreConverter
             buckets[measureIdx] = cols;
         }
 
-        var ordered = notes.OrderByDescending(x => x.Rank).ToList();
+        // 没有 isMelody 字段的旧文件沿用“最高音是主旋律”的规则。
+        // 带有该字段（本站编辑保存）的谱面则保留用户指定的主旋律 / 和弦角色，
+        // 允许一整列只有和弦、没有主旋律。
+        var ordered = notes.OrderByDescending(x => x.Note.Rank).ToList();
+        int melodyIndex = ordered.FindIndex(x => x.IsMelody == true);
+        if (melodyIndex < 0)
+            melodyIndex = ordered.FindIndex(x => !x.IsMelody.HasValue);
+        var accompaniment = new List<JianpuNote>();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            if (i != melodyIndex) accompaniment.Add(ordered[i].Note);
+        }
         cols.Add(new ScoreColumn
         {
-            Melody = ordered[0],
+            Melody = melodyIndex >= 0 ? ordered[melodyIndex].Note : null,
             // 伴奏从上到下按音高从高到低排列（与参考谱面一致）。
-            Accompaniment = ordered.Skip(1).ToList(),
+            Accompaniment = accompaniment,
             Slot = slot,
             TimeMs = timeMs,
             Order = order,
