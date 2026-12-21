@@ -2531,7 +2531,7 @@
                     <div class="score-editor-top">
                         <div>
                             <div class="editor-title">编辑谱面</div>
-                            <div class="editor-status" id="editorStatus" aria-live="polite">点击音符可修改或删除，Ctrl+点击可多选；选中后用 ↑/↓ 移动拍位，Backspace 删除，Ctrl+Z 撤销。点拍位可添加主旋律或和弦。</div>
+                            <div class="editor-status" id="editorStatus" aria-live="polite">点击音符可修改或删除，Ctrl+点击可多选；↑/↓ 切换主旋律/和弦行，←/→ 移动拍位，Backspace 删除，Ctrl+Z 撤销。点拍位可添加主旋律或和弦。</div>
                         </div>
                         <button type="button" class="text-button" id="discardEditsBtn">放弃修改</button>
                     </div>
@@ -2589,7 +2589,7 @@
                             <button type="button" class="note-key" data-pitch="1" data-octave="1">1</button>
                         </div>
                     </div>
-                    <div class="note-key-hint">电脑键盘：按 1–7 一次是低音，快速再按同一个键是中音；1 按三次是高音 1。选中音符后用 ↑/↓（或 ←/→）移动到上/下一个拍位，按住可连续移动；Backspace 删除，Ctrl+Z 撤销，Ctrl+Y 重做；Ctrl+点击可多选。先在「音高 / 音区」里选音，再点「添加音符」放到主旋律，或点「添加到和弦」把新音直接加入已有和弦；点击空拍位后也能用「添加到和弦」，就算上方没有主旋律。</div>
+                    <div class="note-key-hint">电脑键盘：按 1–7 一次是低音，快速再按同一个键是中音；1 按三次是高音 1。选中音符后可用 ↑/↓ 把主旋律移到和弦行、或把和弦升回主旋律行；用 ←/→ 移动到上/下一个拍位，按住可连续移动；Backspace 删除，Ctrl+Z 撤销，Ctrl+Y 重做；Ctrl+点击可多选。先在「音高 / 音区」里选音，再点「添加音符」放到主旋律，或点「添加到和弦」把新音直接加入已有和弦；点击空拍位后也能用「添加到和弦」，就算上方没有主旋律。</div>
                     <div class="score-editor-foot">
                         <button type="button" class="btn btn-apply-edits" id="saveEditsBtn">保存并重新生成</button>
                         <span class="editor-dirty" id="editorDirty" aria-live="polite">尚未修改</span>
@@ -3555,7 +3555,7 @@
             function selectionStatus() {
                 if (!selectedNote) return '';
                 if (selectedNotes.length > 1) {
-                    return '已选 ' + selectedNotes.length + ' 个音符。↑/↓（或←/→）移动上/下一个拍位；Backspace 删除；Ctrl+点击可继续增减。';
+                    return '已选 ' + selectedNotes.length + ' 个音符。↑/↓ 调主旋律/和弦行，←/→ 移拍位；Backspace 删除；Ctrl+点击可继续增减。';
                 }
                 var pitch = parseInt(selectedNote.getAttribute('data-pitch'), 10) || 1;
                 var octave = parseInt(selectedNote.getAttribute('data-octave'), 10);
@@ -3564,7 +3564,7 @@
                 var measure = cell ? cell.getAttribute('data-measure') : '?';
                 var slot = cell ? cell.getAttribute('data-slot') : '?';
                 var role = selectedNote.classList.contains('melody-note') ? '主旋律' : '和弦';
-                return '已选第 ' + measure + ' 小节，第 ' + slot + ' 格 · ' + role + ' ' + pitch + '（' + octaveName(octave) + '）。↑/↓ 移动拍位，Backspace 删除。';
+                return '已选第 ' + measure + ' 小节，第 ' + slot + ' 格 · ' + role + ' ' + pitch + '（' + octaveName(octave) + '）。↑/↓ 调主旋律/和弦行，←/→ 移拍位，Backspace 删除。';
             }
 
             function selectNote(note, multi) {
@@ -3660,6 +3660,59 @@
                 for (var k = 0; k < chords.length; k++) col.appendChild(chords[k]);
                 // 和弦音无论比主旋律高还是低都保持为和弦；这一列可以完全没有主旋律。
                 syncMelodyPlaceholder(col);
+            }
+
+            function moveSelectedRows(delta) {
+                if (!selectedNotes.length) return 0;
+                var cols = [];
+                for (var i = 0; i < selectedNotes.length; i++) {
+                    var sourceCol = selectedNotes[i].closest('.note-col');
+                    if (sourceCol && cols.indexOf(sourceCol) < 0) cols.push(sourceCol);
+                }
+                var changed = 0;
+                for (var c = 0; c < cols.length; c++) {
+                    var col = cols[c];
+                    var notes = Array.prototype.slice.call(col.querySelectorAll('.melody-note, .acc-note'));
+                    var selectedInCol = notes.filter(function (n) { return selectedNotes.indexOf(n) >= 0; });
+                    if (!selectedInCol.length) continue;
+                    var selectedMelodies = selectedInCol.filter(function (n) { return n.classList.contains('melody-note'); });
+                    if (delta > 0) {
+                        // ↓：选中的主旋律降到和弦行。和弦仍按音高从上到下排列，
+                        // 所以整列会和旁边同样音高的黄色和弦对齐。
+                        if (!selectedMelodies.length) continue;
+                        for (var d = 0; d < selectedMelodies.length; d++) {
+                            selectedMelodies[d].classList.remove('melody-note');
+                            selectedMelodies[d].classList.add('acc-note');
+                            changed++;
+                        }
+                    } else {
+                        // ↑：选中的和弦升回主旋律行；原来如有主旋律则让位给选中的最高和弦。
+                        if (selectedMelodies.length) continue;
+                        var promote = selectedInCol[0];
+                        var oldMelody = notes.filter(function (n) { return n.classList.contains('melody-note'); })[0];
+                        if (oldMelody) {
+                            oldMelody.classList.remove('melody-note');
+                            oldMelody.classList.add('acc-note');
+                        }
+                        promote.classList.remove('acc-note');
+                        promote.classList.add('melody-note');
+                        changed++;
+                    }
+                    normalizeColumn(col);
+                }
+                if (!changed) {
+                    setStatus(delta > 0
+                        ? '选中的音符已经是和弦行；只有选中的主旋律可以按 ↓ 下移到和弦行。'
+                        : '选中的音符已经在主旋律行；只有选中的和弦可以按 ↑ 上移到主旋律行。');
+                    return 0;
+                }
+                recalcRows();
+                markDirty();
+                updateInspectorFromSelection();
+                setStatus(delta > 0
+                    ? '已把选中的主旋律下移到和弦行，可与旁边的和弦行对齐。按 ↑ 可移回。'
+                    : '已把选中的和弦上移到主旋律行。按 ↓ 可移回和弦行。');
+                return changed;
             }
 
             function recalcRows() {
@@ -4036,7 +4089,7 @@
                 undoStack = [];
                 redoStack = [];
                 setDirtyState(false);
-                setStatus('点击音符可修改或删除，Ctrl+点击可多选；选中后用 ↑/↓ 移动拍位，Backspace 删除，Ctrl+Z 撤销。点拍位可添加主旋律或和弦。');
+                setStatus('点击音符可修改或删除，Ctrl+点击可多选；↑/↓ 切换主旋律/和弦行，←/→ 移动拍位，Backspace 删除，Ctrl+Z 撤销。点拍位可添加主旋律或和弦。');
                 updateButtons();
             });
 
@@ -4144,7 +4197,9 @@
                     e.preventDefault();
                     lastKey = '';
                     repeatCount = 0;
-                    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') moveSelectedTimes(-1);
+                    if (e.key === 'ArrowUp') moveSelectedRows(-1);
+                    else if (e.key === 'ArrowDown') moveSelectedRows(1);
+                    else if (e.key === 'ArrowLeft') moveSelectedTimes(-1);
                     else moveSelectedTimes(1);
                     return;
                 }
