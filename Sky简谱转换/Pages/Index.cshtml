@@ -1323,7 +1323,8 @@
         }
 
     .btn-export,
-    .btn-print {
+    .btn-print,
+    .btn-theme-toggle {
         padding: 8px 14px;
         border: 1px solid var(--app-border);
         border-radius: 10px;
@@ -1335,7 +1336,8 @@
     }
 
         .btn-export:hover,
-        .btn-print:hover {
+        .btn-print:hover,
+        .btn-theme-toggle:hover {
             background: var(--app-surface-soft);
             color: var(--app-text);
         }
@@ -2533,6 +2535,10 @@
                         <span class="preview-stats">@Model.Sheet.Measures.Count 小节 · @Model.MeasureRows.Count 行 · @Model.Sheet.Bpm.ToString("0.##") BPM</span>
                     </div>
                     <div class="preview-actions">
+                        <button type="button" class="btn btn-theme-toggle" id="themeToggleBtn" title="切换夜间 / 日间模式；导出的 JPEG 会跟随当前模式" aria-label="@(Model.NightMode ? "切换到日间模式" : "切换到夜间模式")">
+                            <span id="themeToggleIcon" aria-hidden="true">@(Model.NightMode ? "☀" : "☾")</span>
+                            <span id="themeToggleLabel">@(Model.NightMode ? "日间" : "夜间")</span>
+                        </button>
                         <button type="button" class="btn btn-edit-score" id="editScoreBtn">编辑谱面</button>
                         <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
                         <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
@@ -4402,6 +4408,9 @@
         (function () {
             var cb = document.getElementById('NightMode');
             if (!cb) return;
+            var themeBtn = document.getElementById('themeToggleBtn');
+            var themeIcon = document.getElementById('themeToggleIcon');
+            var themeLabel = document.getElementById('themeToggleLabel');
 
             function applyNight(on) {
                 document.documentElement.classList.toggle('night-mode', on);
@@ -4411,16 +4420,36 @@
                 }
             }
 
+            function updateThemeButton(on) {
+                if (!themeBtn) return;
+                themeBtn.setAttribute('aria-label', on ? '切换到日间模式' : '切换到夜间模式');
+                themeBtn.title = '当前为' + (on ? '夜间模式' : '日间模式') + '；点击切换到' + (on ? '日间模式' : '夜间模式') + '，导出的 JPEG 会跟随当前模式';
+                if (themeIcon) themeIcon.textContent = on ? '☀' : '☾';
+                if (themeLabel) themeLabel.textContent = on ? '日间' : '夜间';
+            }
+
+            function setNight(on, persist) {
+                cb.checked = on;
+                applyNight(on);
+                updateThemeButton(on);
+                if (persist) {
+                    try { localStorage.setItem('sky-night-mode', on ? '1' : '0'); } catch (e) { }
+                }
+            }
+
             var saved = null;
             try { saved = localStorage.getItem('sky-night-mode'); } catch (e) { }
             if (saved !== null) cb.checked = (saved === '1');
             else cb.checked = true;
 
             applyNight(cb.checked);
+            updateThemeButton(cb.checked);
 
             cb.addEventListener('change', function () {
-                applyNight(cb.checked);
-                try { localStorage.setItem('sky-night-mode', cb.checked ? '1' : '0'); } catch (e) { }
+                setNight(cb.checked, true);
+            });
+            if (themeBtn) themeBtn.addEventListener('click', function () {
+                setNight(!cb.checked, true);
             });
         })();
 
