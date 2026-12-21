@@ -1664,6 +1664,7 @@
         }
 
     .btn-export,
+    .btn-export-txt,
     .btn-print,
     .btn-theme-toggle {
         padding: 8px 14px;
@@ -1677,6 +1678,7 @@
     }
 
         .btn-export:hover,
+        .btn-export-txt:hover,
         .btn-print:hover,
         .btn-theme-toggle:hover {
             background: var(--app-surface-soft);
@@ -2646,10 +2648,14 @@
 
         .preview-actions {
             width: 100%;
+            flex-wrap: wrap;
+            gap: 6px;
         }
 
             .preview-actions .btn {
-                flex: 1 1 0;
+                flex: 1 1 auto;
+                padding: 8px 6px;
+                font-size: 11.5px;
             }
 
         .playback-bar {
@@ -3066,6 +3072,7 @@
                         {
                             <button type="button" class="btn btn-edit-score" id="editScoreBtn">编辑谱面</button>
                         }
+                        <button type="button" class="btn btn-export-txt" id="exportTxtBtn" title="下载可在 Sky Studio 重新导入的 UTF-16 LE TXT">导出 TXT</button>
                         <button type="button" class="btn btn-export" id="exportJpegBtn">导出 JPEG</button>
                         <button type="button" class="btn btn-print" onclick="window.print()">打印</button>
                     </div>
@@ -5158,6 +5165,89 @@
                     return;
                 }
                 startExport();
+            });
+        })();
+
+        // 导出 TXT：把当前预览的谱面保存为 Sky Studio 可重新导入的 JSON 结构（UTF-16 LE + BOM）。
+        (function () {
+            var btn = document.getElementById('exportTxtBtn');
+            var paper = document.querySelector('.sheet-paper');
+            if (!btn || !paper) return;
+
+            function keyIndex(noteEl) {
+                var pitch = parseInt(noteEl.getAttribute('data-pitch'), 10);
+                var octave = parseInt(noteEl.getAttribute('data-octave'), 10);
+                if (!(pitch >= 1 && pitch <= 7) || !isFinite(octave)) return -1;
+                if (octave === -1) return pitch - 1;
+                if (octave === 0) return 7 + pitch - 1;
+                if (octave === 1 && pitch === 1) return 14;
+                return -1;
+            }
+
+            function buildSkyStudioSong() {
+                var notes = [];
+                var columns = paper.querySelectorAll('.note-col');
+                for (var i = 0; i < columns.length; i++) {
+                    var time = parseFloat(columns[i].getAttribute('data-time-ms'));
+                    if (!isFinite(time)) continue;
+                    var noteEls = columns[i].querySelectorAll('.melody-note, .acc-note');
+                    for (var j = 0; j < noteEls.length; j++) {
+                        var key = keyIndex(noteEls[j]);
+                        if (key < 0) continue;
+                        notes.push({
+                            time: Math.round(time * 1000) / 1000,
+                            key: '1Key' + key,
+                            isMelody: noteEls[j].classList.contains('melody-note')
+                        });
+                    }
+                }
+                notes.sort(function (a, b) { return a.time - b.time || a.key.localeCompare(b.key); });
+
+                var song = {
+                    name: paper.getAttribute('data-score-title') || '未命名',
+                    author: paper.getAttribute('data-score-author') || '',
+                    transcribedBy: paper.getAttribute('data-score-transcribed-by') || '',
+                    isComposed: true,
+                    bpm: parseFloat(paper.getAttribute('data-bpm')) || 120,
+                    bitsPerPage: 16,
+                    isEncrypted: false,
+                    songNotes: notes
+                };
+                var pitchLevel = paper.getAttribute('data-pitch-level');
+                if (pitchLevel !== null && pitchLevel !== '') song.pitchLevel = parseInt(pitchLevel, 10) || 0;
+                return song;
+            }
+
+            function encodeUtf16Le(text) {
+                var bytes = new Uint8Array(2 + text.length * 2);
+                bytes[0] = 0xFF;
+                bytes[1] = 0xFE;
+                for (var i = 0; i < text.length; i++) {
+                    var code = text.charCodeAt(i);
+                    bytes[2 + i * 2] = code & 0xFF;
+                    bytes[3 + i * 2] = code >> 8;
+                }
+                return bytes;
+            }
+
+            btn.addEventListener('click', function () {
+                if (btn.disabled) return;
+                var song = buildSkyStudioSong();
+                if (!song.songNotes.length) {
+                    alert('当前谱面没有可导出的音符。');
+                    return;
+                }
+                var json = JSON.stringify([song]);
+                var blob = new Blob([encodeUtf16Le(json)], { type: 'text/plain;charset=utf-16le' });
+                var url = URL.createObjectURL(blob);
+                var title = String(song.name).trim().replace(/[\\/:*?"<>|]+/g, '_') || '简谱';
+                var link = document.createElement('a');
+                link.download = title + '.txt';
+                link.href = url;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
             });
         })();
 
