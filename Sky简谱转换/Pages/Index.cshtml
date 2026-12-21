@@ -81,11 +81,33 @@
 
     .sheet-meta {
         display: flex;
-        justify-content: flex-end;
-        gap: 24px;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 8px 20px;
         font-size: 14px;
         color: var(--meta-color);
         margin-bottom: 20px;
+    }
+
+    .sheet-meta-group {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .sheet-meta-right {
+        align-items: flex-end;
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .sheet-meta-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 20px;
     }
 
     .sheet-flow {
@@ -2803,17 +2825,25 @@
                          style="@Model.SheetBackgroundStyle">
                         <div class="sheet-title">@Model.Sheet.Title</div>
                         <div class="sheet-meta">
-                            <span>@Model.KeySignatureText</span>
-                            <span>@Model.TimeSignatureLabel</span>
-                            <span>B = @Model.Sheet.Bpm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</span>
-                            @if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
-                            {
-                                <span>作者：@Model.Sheet.Author</span>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
-                            {
-                                <span>制谱：@Model.Sheet.TranscribedBy</span>
-                            }
+                            <div class="sheet-meta-group sheet-meta-left">
+                                <div class="sheet-meta-line">
+                                    <span>@Model.KeySignatureText</span>
+                                    <span>@Model.TimeSignatureLabel</span>
+                                </div>
+                                <div class="sheet-meta-line">
+                                    <span>B = @Model.Sheet.Bpm.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                </div>
+                            </div>
+                            <div class="sheet-meta-group sheet-meta-right">
+                                @if (!string.IsNullOrWhiteSpace(Model.Sheet.Author))
+                                {
+                                    <div class="sheet-meta-line"><span>作者：@Model.Sheet.Author</span></div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(Model.Sheet.TranscribedBy))
+                                {
+                                    <div class="sheet-meta-line"><span>制谱：@Model.Sheet.TranscribedBy</span></div>
+                                }
+                            </div>
                         </div>
 
                         @{
