@@ -85,7 +85,7 @@ public class ParsedScoreSheet
     public int BeatsPerMeasure { get; set; } = 4;
     public int BeatUnit { get; set; } = 4;
     public int SlotsPerMeasure { get; set; } = 16;
-    /// <summary>实际每个时间格的毫秒数，优先由时间戳的整数网格推断。</summary>
+    /// <summary>本次排版使用的每个时间格毫秒数（来自 BPM / 覆盖值）。</summary>
     public double MillisecondsPerBit { get; set; }
     /// <summary>Sky Studio 的调号半音数（0 = C，8 = A♭）。</summary>
     public int? PitchLevel { get; set; }
@@ -221,13 +221,10 @@ public class SkyScoreConverter
         if (grouped.Count == 0)
             return sheet;
 
-        // Sky Studio 的时间戳有时会被取整到整数毫秒（例如 bpm=313 时实际间隔是 191ms，
-        // 而不是 60000/313≈191.693ms）。直接用 BPM 浮点换算会逐渐错位，最终把音符
-        // 挤进错误的小节。优先从整数时间戳的 GCD 推断实际时间格；检查不通过时再
-        // 沿用元数据 BPM。BPM 覆盖值仍按原有规则改变时间缩放。
-        double metadataMsPerBit = 60000.0 / Math.Max(0.001, sourceBpm);
-        double inferredMsPerBit = InferTimingUnitMs(grouped.Keys, metadataMsPerBit) ?? metadataMsPerBit;
-        double msPerBit = inferredMsPerBit * (sourceBpm / Math.Max(0.001, sheet.Bpm)) * Math.Max(0.001, beatScale);
+        // Sky Studio 的时间戳是整数毫秒（可能经过取整）。按 BPM 换算出的连续位置
+        // 不能直接向下取整，否则小数误差会逐步累积、把后面的音符挤到前一列。
+        // 普通音符四舍五入到最近的拍位；32 分音符组仍保留半格的细分位置。
+        double msPerBit = (60000.0 / Math.Max(0.001, sheet.Bpm)) * Math.Max(0.001, beatScale);
         sheet.MillisecondsPerBit = msPerBit;
         // 用户规则：4/4 每小节 8 个数字（含休止），3/4 → 6，2/4 → 4，8/8 → 16，8/4 → 16。
         // 每个“数字格”对应 1 个原始 bit（十六分音符位），所以一小节的 bit 数 = slotsPerMeasure。
@@ -263,8 +260,8 @@ public class SkyScoreConverter
             i = runEnd + 1;
         }
 
-        // 每个时间点按它实际所属的 16 分格定位（floor + 小量浮点修正）。
-        // 这样 32 分音符不会被四舍五入挪到别的拍位，跨两格的 3 个 32 分音符
+        // 普通音符四舍五入到最近的 16 分格，避免时间戳取整的累积误差偏移小节。
+        // 32 分音符仍按 floor + 小量浮点修正保留半格细分，跨两格的 3 个 32 分音符
         // 会变成“前一格 2 个 + 后一格 1 个”，和上面小节的拍列保持上下对齐。
         var measureBuckets = new SortedDictionary<int, List<ScoreColumn>>();
         int order = 0;
@@ -272,7 +269,9 @@ public class SkyScoreConverter
         for (int i = 0; i < groupedItems.Count; i++)
         {
             double bitPos = Math.Max(0.0, (groupedItems[i].Key - startTime) / msPerBit);
-            int bitIndex = Math.Max(0, (int)Math.Floor(bitPos + 0.01));
+            int bitIndex = isThirtySecond[i]
+                ? Math.Max(0, (int)Math.Floor(bitPos + 0.01))
+                : Math.Max(0, (int)Math.Round(bitPos, MidpointRounding.AwayFromZero));
             int measureIdx = bitIndex / measureBits;
             int bitOffset = bitIndex % measureBits;
             int slot = (int)((long)bitOffset * slotsPerMeasure / measureBits);
@@ -310,49 +309,6 @@ public class SkyScoreConverter
         return obj.TryGetProperty(propName, out var p) && p.ValueKind == JsonValueKind.String
             ? (p.GetString() ?? fallback)
             : fallback;
-    }
-
-    /// <summary>
-    /// 从已排序的原始时间戳推断最小整数时间格。只接受“GCD 与 BPM 推算值相近（或为其整数倍）”
-    /// 的干净网格；手工谱或取整后 GCD 退化成 1ms 的谱面会返回 null，继续使用 BPM。
-    /// </summary>
-    private static double? InferTimingUnitMs(IEnumerable<double> times, double metadataMsPerBit)
-    {
-        if (metadataMsPerBit <= 0) return null;
-
-        long previous = 0;
-        long gcd = 0;
-        bool hasPrevious = false;
-        foreach (double rawTime in times)
-        {
-            double rounded = Math.Round(rawTime);
-            if (Math.Abs(rawTime - rounded) > 0.01) return null;
-            long time = (long)rounded;
-            if (hasPrevious) gcd = Gcd(gcd, Math.Abs(time - previous));
-            previous = time;
-            hasPrevious = true;
-        }
-        if (gcd <= 0) return null;
-
-        double multiple = Math.Round(gcd / metadataMsPerBit);
-        if (multiple < 1 || multiple > 1024) return null;
-        double candidate = gcd / multiple;
-        if (candidate <= 0) return null;
-        if (Math.Abs(candidate - metadataMsPerBit) / metadataMsPerBit > 0.02) return null;
-        return candidate;
-    }
-
-    private static long Gcd(long a, long b)
-    {
-        a = Math.Abs(a);
-        b = Math.Abs(b);
-        while (b != 0)
-        {
-            long remainder = a % b;
-            a = b;
-            b = remainder;
-        }
-        return a;
     }
 
     /// <summary>Sky Studio pitchLevel 0–11 对应 C、D♭、D、E♭、E、F、G♭、G、A♭、A、B♭、B。</summary>
