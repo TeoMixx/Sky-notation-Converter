@@ -9,7 +9,7 @@
 支持普通/加密 JSON、ABC1/5 文本、背景图片、夜间模式和 JPEG 导出。
 暂不支持格子铺
 
-![信笺简谱预览](docs/xinjian-preview.jpeg)
+![诀别书简谱预览](docs/juebieshu-preview.jpeg)
 
 ## 功能
 
@@ -24,7 +24,7 @@
   - Key14 → 高音 1
   - 同一时间点的多个音自动上下排列为和弦；主旋律颜色和和弦颜色可分别设置
 - **已有乐谱**
-  - 点击「输入乐谱」旁的「已有乐谱」即可看到所有站长乐谱（含内置《Beyond The Timeline》）
+  - 点击「输入乐谱」旁的「已有乐谱」即可看到所有站长乐谱（含内置《诀别书》）
   - 点选后由服务器完整载入谱面、拍号、布局和背景等已保存设置，游客也能选择
 - **全局乐谱库**
   - 顶部左侧是 Logo、乐谱，右侧是首页、隐私说明、GitHub；「乐谱」在手机上也能直接进入
@@ -210,7 +210,7 @@ Sky简谱转换/
 │  ├─ appsettings.json         # 默认监听地址等
 │  ├─ run.bat                  # 发布后双击运行
 │  └─ wwwroot/                 # CSS、JS、Bootstrap、jQuery
-├─ docs/xinjian-preview.jpeg   # README 预览图（信笺示例）
+├─ docs/juebieshu-preview.jpeg   # README 预览图（《诀别书》前 52 小节）
 ├─ publish/                    # 发布输出（已被 .gitignore 忽略）
 └─ Sky简谱转换.slnx
 ```

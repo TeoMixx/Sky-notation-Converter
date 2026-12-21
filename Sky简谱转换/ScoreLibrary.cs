@@ -101,11 +101,12 @@ public static class ScoreLibraryAccess
 
 /// <summary>
 /// 全局乐谱库。数据保存在 ContentRoot/App_Data/score-library.json，
-/// 所有访客共享；首次启动时把内置的 Beyond The Timeline 放入站长乐谱。
+/// 所有访客共享；首次启动时把内置的《诀别书》放入站长乐谱。
 /// </summary>
 public sealed class ScoreLibraryStore
 {
-    private const string BuiltInBeyondTimelineId = "builtin-beyond-timeline";
+    private const string BuiltInJuebieshuId = "builtin-juebieshu";
+    private const string LegacyBuiltInBeyondTimelineId = "builtin-beyond-timeline";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -114,7 +115,7 @@ public sealed class ScoreLibraryStore
 
     private readonly string _directory;
     private readonly string _filePath;
-    private readonly string _builtInPath;
+    private readonly string _builtInSeedPath;
     private readonly object _gate = new();
     private List<SavedScore>? _scores;
 
@@ -122,7 +123,7 @@ public sealed class ScoreLibraryStore
     {
         _directory = Path.Combine(environment.ContentRootPath, "App_Data");
         _filePath = Path.Combine(_directory, "score-library.json");
-        _builtInPath = Path.Combine(environment.ContentRootPath, "wwwroot", "scores", "beyond-the-timeline.json");
+        _builtInSeedPath = Path.Combine(environment.ContentRootPath, "wwwroot", "scores", "juebie-shu.seed.json");
     }
 
     public List<SavedScore> GetAll()
@@ -261,42 +262,61 @@ public sealed class ScoreLibraryStore
             _scores = new List<SavedScore>();
         }
 
-        if (_scores.Any(s => s.IsBuiltIn)) return;
-        if (!File.Exists(_builtInPath)) return;
-
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(_builtInPath, Encoding.UTF8));
-            var song = doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0
-                ? doc.RootElement[0]
-                : doc.RootElement;
-            _scores.Add(new SavedScore
-            {
-                Id = BuiltInBeyondTimelineId,
-                Title = song.TryGetProperty("name", out var nameProp) ? (nameProp.GetString() ?? "Beyond The Timeline") : "Beyond The Timeline",
-                Author = song.TryGetProperty("author", out var authorProp) ? (authorProp.GetString() ?? "") : "",
-                TranscribedBy = song.TryGetProperty("transcribedBy", out var transProp) ? (transProp.GetString() ?? "") : "",
-                Category = ScoreLibraryRoles.Owner,
-                ContributorName = "站长",
-                TimeSignature = "3/4-wide",
-                TimeSignatureLabel = "3/4",
-                BpmOverride = 560.75,
-                Bpm = 560.75,
-                SlotsPerMeasure = 12,
-                Measures = 147,
-                MeasuresPerLine = 4,
-                SheetWidth = 700,
-                KeySignatureText = "1 = C",
-                RawScore = File.ReadAllText(_builtInPath, Encoding.UTF8),
-                CreatedAtUtc = DateTime.UtcNow,
-                IsBuiltIn = true
-            });
-            SaveLocked();
+            if (MigrateBuiltInLocked()) SaveLocked();
         }
         catch
         {
-            // 内置文件读取失败不影响乐谱库的其余功能。
+            // 内置切换或种子读取失败不影响乐谱库的其余功能。
         }
+    }
+
+    /// <summary>
+    /// 旧版本的内置谱是 Beyond The Timeline。升级时把它保留为普通站长乐谱，
+    /// 优先把已有的《诀别书》设为内置；没有《诀别书》时读取随项目内置的种子。
+    /// </summary>
+    private bool MigrateBuiltInLocked()
+    {
+        bool changed = false;
+        var scores = _scores!;
+        var legacy = scores.FirstOrDefault(s =>
+            s.IsBuiltIn && string.Equals(s.Id, LegacyBuiltInBeyondTimelineId, StringComparison.Ordinal));
+        if (legacy is not null)
+        {
+            legacy.IsBuiltIn = false;
+            changed = true;
+        }
+
+        if (scores.Any(s => s.IsBuiltIn)) return changed;
+
+        var existing = scores
+            .Where(s => s.Category == ScoreLibraryRoles.Owner && !s.IsBuiltIn && string.Equals(s.Title, "诀别书", StringComparison.Ordinal))
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .FirstOrDefault();
+        if (existing is not null)
+        {
+            existing.IsBuiltIn = true;
+            return true;
+        }
+
+        var seed = LoadBuiltInSeed();
+        if (seed is null) return changed;
+        scores.Add(seed);
+        return true;
+    }
+
+    private SavedScore? LoadBuiltInSeed()
+    {
+        if (!File.Exists(_builtInSeedPath)) return null;
+        var seed = JsonSerializer.Deserialize<SavedScore>(File.ReadAllText(_builtInSeedPath, Encoding.UTF8), JsonOptions);
+        if (seed is null) return null;
+        seed.Id = BuiltInJuebieshuId;
+        seed.Category = ScoreLibraryRoles.Owner;
+        seed.ContributorName = string.IsNullOrWhiteSpace(seed.ContributorName) ? "站长" : seed.ContributorName;
+        seed.CreatedAtUtc = DateTime.UtcNow;
+        seed.IsBuiltIn = true;
+        return seed;
     }
 
     private void SaveLocked()
