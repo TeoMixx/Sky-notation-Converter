@@ -319,6 +319,17 @@
         border-color: #33404e;
     }
 
+    /* Bootstrap 的提示文字和占位符默认是深色，夜间模式下会融入背景，这里改成浅色。 */
+    html.night-mode .form-text {
+        color: var(--app-muted);
+    }
+
+    html.night-mode .form-control::placeholder,
+    html.night-mode .form-select::placeholder {
+        color: var(--app-muted);
+        opacity: 1;
+    }
+
     html.night-mode h3 {
         color: #e5e7eb;
     }
@@ -2887,7 +2898,7 @@
                                 <option value="@ScoreTimingModels.Round">四舍五入（按 BPM）</option>
                                 <option value="@ScoreTimingModels.Floor">向下取整（按 BPM）</option>
                             </select>
-                            <div class="form-text">模型会随乐谱保存。已保存的乐谱固定使用自己的模型，不会因以后新增算法而改变。</div>
+                            <div class="form-text">请自己逐个尝试什么模型导出的乐谱比较正确。</div>
                         </div>
                         <div class="field">
                             <label asp-for="BpmOverride" class="form-label">谱子速度 <span class="label-hint">BPM</span></label>
