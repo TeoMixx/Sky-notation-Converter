@@ -1,0 +1,21 @@
+@page
+@model Sky简谱转换.Pages.EnsembleModel
+@{
+    ViewData["Title"] = "合奏";
+}
+
+<section class="ensemble-page" aria-labelledby="ensembleTitle">
+    <div class="ensemble-kicker">SKY STUDIO → ENSEMBLE</div>
+    <h1 class="ensemble-title" id="ensembleTitle">合奏</h1>
+    <p class="ensemble-lead">和其他人一起演奏，从一段旋律开始。</p>
+
+    <div class="ensemble-card">
+        <div class="ensemble-icon" aria-hidden="true">♫</div>
+        <h2>合奏功能正在准备中</h2>
+        <p>这里是「合奏」入口。多人合奏功能还在制作中，完成后会在这里开放。</p>
+        <div class="ensemble-actions">
+            <a class="ensemble-btn ensemble-btn-primary" asp-page="/Scores">去乐谱页</a>
+            <a class="ensemble-btn" asp-page="/Index">返回首页</a>
+        </div>
+    </div>
+</section>
